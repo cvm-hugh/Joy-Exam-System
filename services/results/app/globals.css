@@ -2,6 +2,22 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+/* Original MiSans files and license recovered from the accepted Windows beta.2. */
+@font-face {
+  font-family: 'MiSans';
+  src: url('/fonts/MiSans-Regular-4.009-d704c1a9.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'MiSans';
+  src: url('/fonts/MiSans-Semibold-4.009-78227c6e.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+
 /* Parent-facing reference theme stays isolated from the staff workspace. */
 .parent-preview {
   --parent-accent: #e60012;
@@ -122,7 +138,7 @@
 .parent-preview .ability-heading,
 .parent-preview .parent-learning-heading {
   white-space: pre-wrap;
-  font-family: 'Arial Rounded MT Bold', 'Arial Rounded MT', Arial, sans-serif;
+  font-family: 'Arial Rounded MT Bold', 'Arial Rounded MT', 'Alibaba Health Font 2.0 CN', 'Alibaba Health Font 2.0 CN 85 B', '阿里健康体2.0 中文', '阿里健康体2.0 中文 85 B', Arial, sans-serif;
   font-size: clamp(38px, 6vw, 48px);
   font-weight: 900;
   letter-spacing: -2px;
@@ -285,7 +301,7 @@
 
 /* One 390 × 844 report component is shared by preview and PDF export. */
 .parent-preview.report-preview-shell {
-  width: 390px;
+  width: calc(390px * var(--report-preview-scale, 1));
   max-width: none;
   margin: 0 auto 32px;
   padding: 0;
@@ -293,12 +309,19 @@
   border-radius: 0;
   background: transparent;
 }
+.report-preview-shell .standard-report-pages {
+  zoom: var(--report-preview-scale, 1);
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
 .standard-report-pages {
   display: grid;
   width: 390px;
   gap: 20px;
   color: #303030;
-  font-family: Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  font-family: Arial, 'MiSans', 'Microsoft YaHei', sans-serif;
 }
 .standard-report-page {
   position: relative;
@@ -322,7 +345,7 @@
 .standard-exam-name {
   margin: 20px 0 0;
   color: #64766d;
-  font-size: 15px;
+  font-size: var(--report-font-15, 15px);
   font-weight: 700;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -334,13 +357,13 @@
 .standard-student-identity h1 {
   margin: 0;
   color: #30423a;
-  font-size: 38px;
+  font-size: var(--report-font-38, 38px);
   line-height: 1.25;
 }
 .standard-student-identity p {
   margin: 46px 0 0;
   color: #30423a;
-  font-size: 24px;
+  font-size: var(--report-font-24, 24px);
   line-height: 1.4;
 }
 .standard-admission-page {
@@ -360,7 +383,7 @@
   border: 2px solid #e60012;
   border-radius: 50%;
   color: #e60012;
-  font-size: 48px;
+  font-size: var(--report-font-48, 48px);
 }
 .standard-admission-page.is-course .standard-admission-mark {
   border-color: #23664f;
@@ -373,13 +396,13 @@
 .standard-admission-copy h1 {
   margin: 0;
   color: inherit;
-  font-size: 24px;
+  font-size: var(--report-font-24, 24px);
   font-weight: 500;
   line-height: 1.3;
 }
 .standard-admission-copy p {
   color: inherit;
-  font-size: 18px;
+  font-size: var(--report-font-18, 18px);
   font-weight: 600;
   line-height: 1.8;
   white-space: pre-wrap;
@@ -390,13 +413,13 @@
 .standard-admission-copy .standard-admission-interview {
   margin: 30px 0 0;
   color: #e60012;
-  font-size: 20px;
+  font-size: var(--report-font-20, 20px);
   line-height: 1.75;
 }
 .standard-admission-page small {
   margin-top: 20px;
   color: #728078;
-  font-size: 12px;
+  font-size: var(--report-font-12, 12px);
   line-height: 1.7;
   white-space: pre-wrap;
 }
@@ -413,12 +436,13 @@
   line-height: .98;
   white-space: pre-wrap;
   overflow-wrap: normal;
+  word-break: normal;
 }
 .standard-ability-page header p,
 .standard-learning-header p {
   margin: 16px 0 0;
   color: #767676;
-  font-size: 14px;
+  font-size: var(--report-font-14, 14px);
   line-height: 1.5;
 }
 .standard-ability-radar {
@@ -434,7 +458,7 @@
   border: 1px solid #eee;
   border-radius: 999px;
   color: #686868;
-  font-size: 12px;
+  font-size: var(--report-font-12, 12px);
   line-height: 1.5;
   text-align: center;
   box-shadow: none;
@@ -451,7 +475,7 @@
 }
 .standard-learning-header p {
   margin-top: 10px;
-  font-size: 14px;
+  font-size: var(--report-font-14, 14px);
 }
 .standard-evaluation-card {
   display: flex;
@@ -474,7 +498,7 @@
 .standard-evaluation-title h2 {
   margin: 0;
   color: #303030;
-  font-size: 21px;
+  font-size: var(--report-font-21, 21px);
   line-height: 1.3;
 }
 .standard-evaluation-title > strong {
@@ -482,7 +506,7 @@
   border-radius: 999px;
   background: #fff0f1;
   color: #d11829;
-  font-size: 13px;
+  font-size: var(--report-font-13, 13px);
   white-space: nowrap;
 }
 .standard-grade-section {
@@ -491,7 +515,7 @@
 .standard-advice h3 {
   margin: 0;
   color: #303030;
-  font-size: 15px;
+  font-size: var(--report-font-15, 15px);
   line-height: 1.35;
 }
 .standard-advice h3::before {
@@ -531,7 +555,7 @@
   border: 1px solid #d2dad6;
   border-radius: 50%;
   color: transparent;
-  font-size: 10px;
+  font-size: var(--report-font-10, 10px);
   font-style: normal;
   font-weight: 800;
 }
@@ -542,7 +566,7 @@
 }
 .standard-grade-row strong {
   color: #303f39;
-  font-size: 14px;
+  font-size: var(--report-font-14, 14px);
   line-height: 1.35;
   white-space: nowrap;
 }
@@ -550,7 +574,7 @@
 .standard-advice p {
   margin: 0;
   color: #626262;
-  font-size: 14px;
+  font-size: var(--report-font-14, 14px);
   line-height: 1.38;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -591,6 +615,7 @@
 .student-preview-toolbar,
 .student-preview-controls,
 .student-preview-layout,
+.report-preview-scale-control,
 .student-preview-footer {
   display: flex;
   align-items: center;
@@ -604,7 +629,8 @@
 .student-preview-toolbar h2 {
   margin: 0;
 }
-.student-preview-layout {
+.student-preview-layout,
+.report-preview-scale-control {
   gap: 8px;
   min-width: 0;
   margin: 0;
@@ -1359,7 +1385,7 @@
   --color-accent-foreground: var(--foreground);
   --radius-lg: 10px;
   --radius-md: 8px;
-  --font-sans: Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-sans: Arial, 'MiSans', 'Microsoft YaHei', sans-serif;
 }
 :root {
   --background: #f6f7f5;
@@ -1509,7 +1535,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: Arial, 'MiSans', 'Microsoft YaHei', sans-serif;
   font-size: 14px;
 }
 button,
@@ -2597,4 +2623,55 @@ td {
   .full {
     grid-column: auto;
   }
+}
+
+/* Fixed-size reports fit their evaluation content after local fonts have loaded.
+   These variables affect rendering only and never change saved paper templates. */
+.standard-evaluation-page .standard-learning-header {
+  padding-bottom: calc(16px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-learning-header h1 {
+  margin-top: calc(10px * var(--report-layout-scale, 1));
+  letter-spacing: calc(-2px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-learning-header p {
+  margin-top: calc(10px * var(--report-layout-scale, 1));
+  font-size: var(--report-layout-font-14, var(--report-font-14, 14px));
+}
+.standard-evaluation-page .standard-evaluation-card {
+  padding: calc(18px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-evaluation-title,
+.standard-evaluation-page .standard-grade-section,
+.standard-evaluation-page .standard-advice {
+  flex-shrink: 0;
+}
+.standard-evaluation-page .standard-evaluation-title h2 {
+  font-size: var(--report-layout-font-21, var(--report-font-21, 21px));
+}
+.standard-evaluation-page .standard-evaluation-title > strong {
+  padding: calc(7px * var(--report-layout-scale, 1)) calc(12px * var(--report-layout-scale, 1));
+  font-size: var(--report-layout-font-13, var(--report-font-13, 13px));
+}
+.standard-evaluation-page .standard-grade-section { margin-top: calc(16px * var(--report-layout-scale, 1)); }
+.standard-evaluation-page .standard-grade-list { gap: calc(7px * var(--report-layout-scale, 1)); }
+.standard-evaluation-page .standard-grade-row {
+  grid-template-columns: calc(18px * var(--report-layout-scale, 1)) calc(48px * var(--report-layout-scale, 1)) minmax(0, 1fr);
+  column-gap: calc(7px * var(--report-layout-scale, 1));
+  min-height: calc(54px * var(--report-layout-scale, 1));
+  padding: calc(7px * var(--report-layout-scale, 1)) calc(9px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-grade-row i { font-size: var(--report-layout-font-10, var(--report-font-10, 10px)); }
+.standard-evaluation-page .standard-grade-row strong,
+.standard-evaluation-page .standard-grade-row p,
+.standard-evaluation-page .standard-advice p { font-size: var(--report-layout-font-14, var(--report-font-14, 14px)); }
+.standard-evaluation-page .standard-advice h3 { font-size: var(--report-layout-font-15, var(--report-font-15, 15px)); }
+.standard-evaluation-page .standard-advice {
+  margin-top: calc(10px * var(--report-layout-scale, 1));
+  padding-top: calc(9px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-advice p { margin-top: calc(5px * var(--report-layout-scale, 1)); }
+.standard-evaluation-page.is-reading-dimension .standard-advice {
+  margin-top: calc(6px * var(--report-layout-scale, 1));
+  padding-top: calc(7px * var(--report-layout-scale, 1));
 }
