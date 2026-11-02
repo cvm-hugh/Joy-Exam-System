@@ -436,6 +436,7 @@
   line-height: .98;
   white-space: pre-wrap;
   overflow-wrap: normal;
+  word-break: normal;
 }
 .standard-ability-page header p,
 .standard-learning-header p {

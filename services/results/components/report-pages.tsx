@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { fitReportPages } from '@/lib/report-layout';
+import { reportHeadingText } from '@/lib/report-heading';
 import type { Result } from '@/lib/domain';
 import type { ReportPreviewScale } from './report-preview-scale';
 
@@ -111,7 +112,7 @@ function EvaluationPage({ result, index, previewScale }: { result: Result; index
       className={`standard-evaluation-page${dimension.name === '阅读理解' ? ' is-reading-dimension' : ''}`}
     >
       <header className="standard-learning-header">
-        <h1 style={headingStyle} data-report-heading-size={result.pageCopy.learningHeadingSize}>{result.pageCopy.learningHeading}</h1>
+        <h1 style={headingStyle} data-report-heading-size={result.pageCopy.learningHeadingSize}>{reportHeadingText(result.pageCopy.learningHeading)}</h1>
         <p>{result.pageCopy.learningLabel}</p>
       </header>
       <div className="standard-evaluation-card">
@@ -194,7 +195,7 @@ export function ReportPages({ result, previewScale = 100 }: { result: Result; pr
 
       <ReportPage number={3} title="六维能力图" className="standard-ability-page">
         <header>
-          <h1 style={abilityHeadingStyle}>{result.pageCopy.abilityHeading}</h1>
+          <h1 style={abilityHeadingStyle}>{reportHeadingText(result.pageCopy.abilityHeading)}</h1>
           <p>{result.pageCopy.abilitySubtitle}</p>
         </header>
         <AbilityRadar result={result} previewScale={previewScale} />
