@@ -7,3 +7,8 @@ window.joyDesktop.onStatus((text) => { document.getElementById('status').textCon
 window.addEventListener('desktop-stage-active', (event) => {
   for (const name of ['scanner', 'results']) document.getElementById(name).setAttribute('aria-pressed', String(name === event.detail));
 });
+
+document.getElementById('version').onclick = () => window.joyDesktop.showAbout();
+window.joyDesktop.getVersion().then((version) => {
+  if (version) document.getElementById('version').textContent = `v${version}`;
+}).catch(() => {});

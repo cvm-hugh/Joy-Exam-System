@@ -1,6 +1,7 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { fitReportPages } from '@/lib/report-layout';
 import type { Result } from '@/lib/domain';
 import type { ReportPreviewScale } from './report-preview-scale';
 
@@ -101,7 +102,7 @@ function EvaluationPage({ result, index, previewScale }: { result: Result; index
   const dimension = result.dimensions[index];
   const headingStyle: CSSProperties = {
     fontFamily: TITLE_FONTS[result.pageCopy.learningHeadingFont],
-    fontSize: `${previewFontSize(result.pageCopy.learningHeadingSize, previewScale)}px`,
+    fontSize: `var(--report-layout-heading-size, ${previewFontSize(result.pageCopy.learningHeadingSize, previewScale)}px)`,
   };
   return (
     <ReportPage
@@ -110,7 +111,7 @@ function EvaluationPage({ result, index, previewScale }: { result: Result; index
       className={`standard-evaluation-page${dimension.name === '阅读理解' ? ' is-reading-dimension' : ''}`}
     >
       <header className="standard-learning-header">
-        <h1 style={headingStyle}>{result.pageCopy.learningHeading}</h1>
+        <h1 style={headingStyle} data-report-heading-size={result.pageCopy.learningHeadingSize}>{result.pageCopy.learningHeading}</h1>
         <p>{result.pageCopy.learningLabel}</p>
       </header>
       <div className="standard-evaluation-card">
@@ -144,6 +145,15 @@ function EvaluationPage({ result, index, previewScale }: { result: Result; index
 }
 
 export function ReportPages({ result, previewScale = 100 }: { result: Result; previewScale?: ReportPreviewScale }) {
+  const pagesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let active = true;
+    const fit = () => { if (active && pagesRef.current) fitReportPages(pagesRef.current, previewScale); };
+    fit();
+    void document.fonts.ready.then(fit);
+    document.fonts.addEventListener('loadingdone', fit);
+    return () => { active = false; document.fonts.removeEventListener('loadingdone', fit); };
+  }, [result, previewScale]);
   const fontStyle = previewScale === 100 ? undefined : Object.fromEntries(
     REPORT_FONT_SIZES.map((size) => [`--report-font-${size}`, `${previewFontSize(size, previewScale)}px`]),
   ) as CSSProperties;
@@ -152,7 +162,7 @@ export function ReportPages({ result, previewScale = 100 }: { result: Result; pr
     fontSize: `${previewFontSize(result.pageCopy.abilityHeadingSize, previewScale)}px`,
   };
   return (
-    <div className="standard-report-pages" style={fontStyle}>
+    <div className="standard-report-pages" style={fontStyle} ref={pagesRef}>
       <ReportPage number={1} title="学生信息" className="standard-student-page">
         <p className="standard-exam-name">{result.examName}</p>
         <div className="standard-student-identity">

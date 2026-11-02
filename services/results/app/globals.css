@@ -319,6 +319,8 @@
   width: 390px;
   gap: 20px;
   color: #303030;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
   font-family: Arial, 'MiSans', 'Microsoft YaHei', sans-serif;
 }
 .standard-report-page {
@@ -2620,4 +2622,55 @@ td {
   .full {
     grid-column: auto;
   }
+}
+
+/* Fixed-size reports fit their evaluation content after local fonts have loaded.
+   These variables affect rendering only and never change saved paper templates. */
+.standard-evaluation-page .standard-learning-header {
+  padding-bottom: calc(16px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-learning-header h1 {
+  margin-top: calc(10px * var(--report-layout-scale, 1));
+  letter-spacing: calc(-2px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-learning-header p {
+  margin-top: calc(10px * var(--report-layout-scale, 1));
+  font-size: var(--report-layout-font-14, var(--report-font-14, 14px));
+}
+.standard-evaluation-page .standard-evaluation-card {
+  padding: calc(18px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-evaluation-title,
+.standard-evaluation-page .standard-grade-section,
+.standard-evaluation-page .standard-advice {
+  flex-shrink: 0;
+}
+.standard-evaluation-page .standard-evaluation-title h2 {
+  font-size: var(--report-layout-font-21, var(--report-font-21, 21px));
+}
+.standard-evaluation-page .standard-evaluation-title > strong {
+  padding: calc(7px * var(--report-layout-scale, 1)) calc(12px * var(--report-layout-scale, 1));
+  font-size: var(--report-layout-font-13, var(--report-font-13, 13px));
+}
+.standard-evaluation-page .standard-grade-section { margin-top: calc(16px * var(--report-layout-scale, 1)); }
+.standard-evaluation-page .standard-grade-list { gap: calc(7px * var(--report-layout-scale, 1)); }
+.standard-evaluation-page .standard-grade-row {
+  grid-template-columns: calc(18px * var(--report-layout-scale, 1)) calc(48px * var(--report-layout-scale, 1)) minmax(0, 1fr);
+  column-gap: calc(7px * var(--report-layout-scale, 1));
+  min-height: calc(54px * var(--report-layout-scale, 1));
+  padding: calc(7px * var(--report-layout-scale, 1)) calc(9px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-grade-row i { font-size: var(--report-layout-font-10, var(--report-font-10, 10px)); }
+.standard-evaluation-page .standard-grade-row strong,
+.standard-evaluation-page .standard-grade-row p,
+.standard-evaluation-page .standard-advice p { font-size: var(--report-layout-font-14, var(--report-font-14, 14px)); }
+.standard-evaluation-page .standard-advice h3 { font-size: var(--report-layout-font-15, var(--report-font-15, 15px)); }
+.standard-evaluation-page .standard-advice {
+  margin-top: calc(10px * var(--report-layout-scale, 1));
+  padding-top: calc(9px * var(--report-layout-scale, 1));
+}
+.standard-evaluation-page .standard-advice p { margin-top: calc(5px * var(--report-layout-scale, 1)); }
+.standard-evaluation-page.is-reading-dimension .standard-advice {
+  margin-top: calc(6px * var(--report-layout-scale, 1));
+  padding-top: calc(7px * var(--report-layout-scale, 1));
 }

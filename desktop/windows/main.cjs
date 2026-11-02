@@ -196,11 +196,18 @@ app.whenReady().then(async () => {
   }
   window.on('resize', bounds); bounds(); installDownloads(browserSession);
   ipcMain.on('joy-stage', (event, stage) => { if (['scanner', 'results'].includes(stage) && (allowedSender(event, 'shell') || allowedSender(event, 'scanner'))) void loadStage(stage).catch((error) => fatal(error.message)); });
+  const showAbout = () => dialog.showMessageBox(window, {
+    type: 'info', title: '关于佳音考试管理', message: `佳音考试管理 ${app.getVersion()}`,
+    detail: 'Windows 桌面版\n请在反馈问题时附上此版本号。', buttons: ['关闭'],
+  });
+  ipcMain.handle('joy-app-version', (event) => allowedSender(event, 'shell') ? app.getVersion() : null);
+  ipcMain.on('joy-about', (event) => { if (allowedSender(event, 'shell')) void showAbout(); });
   ipcMain.on('joy-open-data', (event) => { if (allowedSender(event, 'shell')) void shell.openPath(runtimeRoot); });
   ipcMain.handle('joy-export-session', (event, message) => allowedSender(event, 'results') ? exportControl(message) : false);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: '文件', submenu: [{ label: '打开数据目录', click: () => void shell.openPath(runtimeRoot) }, { type: 'separator' }, { role: 'quit', label: '退出' }] },
     { label: '编辑', submenu: [{ role: 'undo', label: '撤销' }, { role: 'redo', label: '重做' }, { type: 'separator' }, { role: 'cut', label: '剪切' }, { role: 'copy', label: '复制' }, { role: 'paste', label: '粘贴' }, { role: 'selectAll', label: '全选' }] },
+    { label: '帮助', submenu: [{ label: '关于佳音考试管理', click: () => void showAbout() }] },
     { label: '查看', submenu: [{ label: '重新加载当前页面', accelerator: 'CmdOrCtrl+R', click: () => views[selected]?.webContents.reload() }, { role: 'togglefullscreen', label: '全屏' }] },
   ]));
   await window.loadFile(path.join(__dirname, 'shell.html'));

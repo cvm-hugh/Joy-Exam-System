@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { getFontEmbedCSS, toPng } from 'html-to-image';
 import { PDFDocument } from 'pdf-lib';
 import { ReportPages } from '@/components/report-pages';
+import { fitReportPages, reportPageOverflows } from './report-layout';
 import type { Result } from './domain';
 
 const PAGE_WIDTH = 390;
@@ -146,12 +147,12 @@ async function waitForPageAssets(container: HTMLElement, embeddedFonts: FontFace
 
 function assertPageFits(page: HTMLElement) {
   const title = page.dataset.reportTitle ?? '报告';
-  const containers = [
-    page,
-    ...Array.from(page.querySelectorAll<HTMLElement>('.standard-evaluation-card')),
-  ];
-  if (containers.some((node) => node.scrollHeight > node.clientHeight + 1))
-    throw new Error(`${title}页内容超过390 × 844标准页，请精简本页文字或调小已配置的标题字号`);
+  if (reportPageOverflows(page)) {
+    const advice = page.dataset.reportLayout === 'overflow'
+      ? '已自动调整版式，正文仍无法在不小于10px的条件下完整显示，请精简本页文案'
+      : '请精简本页文字或调小已配置的标题字号';
+    throw new Error(`${title}页内容超过390 × 844标准页，${advice}`);
+  }
 }
 
 export async function renderReportPdf(result: Result): Promise<Blob> {
@@ -172,6 +173,7 @@ export async function renderReportPdf(result: Result): Promise<Blob> {
   try {
     flushSync(() => root.render(createElement(ReportPages, { result })));
     const fontEmbedCSS = await waitForPageAssets(host, embeddedFonts);
+    fitReportPages(host);
     const pages = Array.from(host.querySelectorAll<HTMLElement>('[data-report-page]'));
     if (pages.length !== 9) throw new Error('报告页数量异常，必须为9页');
     const pdf = await PDFDocument.create();

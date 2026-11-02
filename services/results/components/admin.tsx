@@ -178,7 +178,7 @@ function AdminScreen() {
   async function selectAllStudents() {
     if (!snapshot) return;
     const all = await api<{ students: { examNo: string }[] }>(
-      `students?page=1&pageSize=${snapshot.count}&all=true`,
+      `students?page=1&pageSize=${Math.max(10, snapshot.count)}&all=true`,
     );
     setSelectedExamNos(all.students.map((student) => student.examNo));
   }
@@ -186,7 +186,7 @@ function AdminScreen() {
     if (!snapshot?.batchId) return;
     if (entryDirty && !(await confirm('有未保存的学生补录内容，确定放弃输入并打开信息补充？'))) return;
     if (informationDirty && !(await confirm('当前有未保存的补充信息，确定放弃输入并打开另一名学生？'))) return;
-    const all = await api<{ students: typeof students }>(`students?page=1&pageSize=${snapshot.count}&all=true`);
+    const all = await api<{ students: typeof students }>(`students?page=1&pageSize=${Math.max(10, snapshot.count)}&all=true`);
     const index = all.students.findIndex((student) => student.examNo === targetExamNo);
     if (index < 0) throw new Error('未找到该学生，请刷新名单');
     setTab('students');
