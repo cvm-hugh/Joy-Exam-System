@@ -77,7 +77,8 @@ export class Store {
     const bindings = paper ? [revision, paper.id, paper.revision] : [revision];
     const r = await this.db
       .prepare(
-        "UPDATE exam_state SET config=?,revision=revision+1 WHERE id=1 AND revision=? AND published='closed'" + paperGuard,
+        "UPDATE exam_state SET config=?,revision=revision+1 WHERE id=1 AND revision=? AND published='closed'" +
+          paperGuard,
       )
       .bind(JSON.stringify(config), ...bindings)
       .run();
@@ -131,6 +132,73 @@ export class Store {
       .run();
     if (!r.meta.changes) throw new Conflict();
   }
+  async switchPaper(
+    config: Config,
+    revision: number,
+    paper?: { id: string; revision: number },
+    students: Student[] = [],
+    reason = '切换考试卷子',
+    metadata?: {
+      sourceFileName?: string | null;
+      importedAt?: string | null;
+      isDemoData?: boolean;
+    },
+  ) {
+    const guard =
+      "EXISTS(SELECT 1 FROM exam_state WHERE id=1 AND revision=? AND published='closed')" +
+      (paper
+        ? " AND EXISTS(SELECT 1 FROM templates WHERE id=? AND revision=? AND kind='paper')"
+        : '');
+    const bindings = paper ? [revision, paper.id, paper.revision] : [revision];
+    const result = await this.db.batch([
+      this.db
+        .prepare(`INSERT INTO exam_archives(id,archived_at,reason,state,students)
+        SELECT ?,?,?,json_object('config',json(config),'batchId',batch_id,'importedAt',imported_at,'sourceFileName',source_file_name,'isDemoData',is_demo),
+        (SELECT json_group_array(json_object('examNo',exam_no,'name',name,'branch',branch,'className',class_name,'examSession',exam_session,'yearLevel',year_level,'scores',json(scores),'total',total,'sourceData',json(source_data))) FROM students)
+        FROM exam_state WHERE id=1 AND ${guard} AND EXISTS(SELECT 1 FROM students)`)
+        .bind(
+          crypto.randomUUID(),
+          new Date().toISOString(),
+          reason,
+          ...bindings,
+        ),
+      this.db.prepare(`DELETE FROM students WHERE ${guard}`).bind(...bindings),
+      this.db
+        .prepare(`INSERT INTO students(exam_no,name,branch,class_name,exam_session,year_level,scores,total,source_data)
+        SELECT json_extract(value,'$.examNo'),json_extract(value,'$.name'),COALESCE(json_extract(value,'$.branch'),'XX 分校'),COALESCE(json_extract(value,'$.className'),''),COALESCE(json_extract(value,'$.examSession'),''),COALESCE(json_extract(value,'$.yearLevel'),''),json_extract(value,'$.scores'),json_extract(value,'$.total'),COALESCE(json_extract(value,'$.sourceData'),'{}') FROM json_each(?) WHERE ${guard}`)
+        .bind(JSON.stringify(students), ...bindings),
+      this.db
+        .prepare(
+          `UPDATE exam_state SET config=?,revision=revision+1,batch_id=?,imported_at=?,source_file_name=?,is_demo=? WHERE id=1 AND ${guard}`,
+        )
+        .bind(
+          JSON.stringify(config),
+          students.length ? crypto.randomUUID() : null,
+          students.length
+            ? (metadata?.importedAt ?? new Date().toISOString())
+            : null,
+          metadata?.sourceFileName ?? null,
+          metadata?.isDemoData ? 1 : 0,
+          ...bindings,
+        ),
+    ]);
+    if (!result[3].meta.changes) throw new Conflict();
+  }
+  async archives() {
+    return (
+      await this.db
+        .prepare(
+          "SELECT id,archived_at AS archivedAt,reason,json_array_length(students) AS count,COALESCE(json_extract(state,'$.config.paperSource.name'),json_extract(state,'$.config.examName')) AS name FROM exam_archives ORDER BY archived_at DESC,rowid DESC",
+        )
+        .all()
+    ).results;
+  }
+  async archive(id: string) {
+    return this.db
+      .prepare('SELECT state,students FROM exam_archives WHERE id=?')
+      .bind(id)
+      .first<{ state: string; students: string }>();
+  }
   async hasExamNo(examNo: string) {
     return !!(await this.db
       .prepare('SELECT 1 FROM students WHERE exam_no=?')
@@ -174,17 +242,35 @@ export class Store {
       throw e;
     }
   }
-  async updateStudentInformation(examNo: string, information: StudentInformation, revision: number, batchId: string) {
+  async updateStudentInformation(
+    examNo: string,
+    information: StudentInformation,
+    revision: number,
+    batchId: string,
+  ) {
     // Metadata and the version advance together; original columns and scores stay intact.
     const result = await this.db.batch([
-      this.db.prepare(
-        "UPDATE students SET branch=?,class_name=?,exam_session=?,year_level=? WHERE exam_no=? AND EXISTS(SELECT 1 FROM exam_state WHERE id=1 AND revision=? AND batch_id=? AND published='closed')",
-      ).bind(information.branch ?? '', information.className ?? '', information.examSession ?? '', information.yearLevel ?? '', examNo, revision, batchId),
-      this.db.prepare(
-        "UPDATE exam_state SET revision=revision+1 WHERE changes()=1 AND id=1 AND revision=? AND batch_id=? AND published='closed'",
-      ).bind(revision, batchId),
+      this.db
+        .prepare(
+          "UPDATE students SET branch=?,class_name=?,exam_session=?,year_level=? WHERE exam_no=? AND EXISTS(SELECT 1 FROM exam_state WHERE id=1 AND revision=? AND batch_id=? AND published='closed')",
+        )
+        .bind(
+          information.branch ?? '',
+          information.className ?? '',
+          information.examSession ?? '',
+          information.yearLevel ?? '',
+          examNo,
+          revision,
+          batchId,
+        ),
+      this.db
+        .prepare(
+          "UPDATE exam_state SET revision=revision+1 WHERE changes()=1 AND id=1 AND revision=? AND batch_id=? AND published='closed'",
+        )
+        .bind(revision, batchId),
     ]);
-    if (!result[0].meta.changes || !result[1].meta.changes) throw new Conflict();
+    if (!result[0].meta.changes || !result[1].meta.changes)
+      throw new Conflict();
   }
   async student(name: string, examNo: string): Promise<Student | null> {
     const row = await this.db
@@ -231,8 +317,17 @@ export class Store {
   }
   async allStudents(): Promise<Student[]> {
     const rows = await this.db
-      .prepare('SELECT exam_no AS examNo,name,branch,class_name AS className,exam_session AS examSession,year_level AS yearLevel,scores,total,source_data AS sourceData FROM students ORDER BY exam_no')
-      .all<{ examNo: string; name: string; branch: string; scores: string; total: string; sourceData: string }>();
+      .prepare(
+        'SELECT exam_no AS examNo,name,branch,class_name AS className,exam_session AS examSession,year_level AS yearLevel,scores,total,source_data AS sourceData FROM students ORDER BY exam_no',
+      )
+      .all<{
+        examNo: string;
+        name: string;
+        branch: string;
+        scores: string;
+        total: string;
+        sourceData: string;
+      }>();
     return rows.results.map((r) => {
       const { sourceData, ...student } = r;
       return {

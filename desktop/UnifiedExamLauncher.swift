@@ -13,6 +13,9 @@ private let desktopBridgeToken = (UUID().uuidString + UUID().uuidString)
     .lowercased()
 
 private final class ExportDownloadSession {
+    let id = UUID().uuidString
+    var savedPaths: [String] = []
+    var failures: [[String: String]] = []
     let folderName: String
     let createBatchFolder: Bool
     var destinationDirectory: URL?
@@ -25,7 +28,7 @@ private final class ExportDownloadSession {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var statusLabel: NSTextField!
@@ -41,7 +44,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         buildWindow()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        startOrConnect()
+        if isIndependent {
+            let identifier = Bundle.main.bundleIdentifier ?? "com.joyeducation.exam-management.unified"
+            let other = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+                .contains { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+            if other { showFatalError("请先完全退出旧版佳音考试管理，再打开独立版或导入数据。"); return }
+            checkServers(requireAll: false) { [weak self] occupied in
+                guard let self else { return }
+                if occupied { self.showFatalError("本地服务端口正在使用，请先完全退出旧版应用及其服务。"); return }
+                if self.prepareIndependentData() { self.startOrConnect() }
+            }
+        } else { startOrConnect() }
+    }
+
+    private var isIndependent: Bool {
+        guard let resources = Bundle.main.resourceURL else { return false }
+        return FileManager.default.fileExists(atPath: resources.appendingPathComponent("runtime").path)
+    }
+    private var independentData: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/佳音考试管理/runtime")
+    }
+    @objc private func showAbout() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "JoyVersion") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "未知"
+        let alert = NSAlert(); alert.messageText = "佳音考试管理 \(version)"
+        alert.informativeText = isIndependent ? "Apple芯片独立版 · 内置运行环境" : "本机开发版"
+        alert.runModal()
+    }
+    @objc private func openDataDirectory() {
+        if isIndependent { NSWorkspace.shared.open(independentData) }
+    }
+    private func lastServiceError() -> String {
+        guard isIndependent else { return "请查看项目 .local/logs/unified-server.log。" }
+        let path = independentData.appendingPathComponent("logs/unified-server.log")
+        guard let handle = try? FileHandle(forReadingFrom: path) else { return "无法读取日志，请从应用菜单打开数据目录。" }
+        defer { try? handle.close() }
+        let length = (try? handle.seekToEnd()) ?? 0
+        try? handle.seek(toOffset: length > 2048 ? length - 2048 : 0)
+        let text = String(data: (try? handle.readToEnd()) ?? Data(), encoding: .utf8) ?? ""
+        let lines = text.split(separator: "\n").filter { line in
+            let lower = line.lowercased()
+            return !lower.contains("token") && !lower.contains("credential") && !lower.contains("password")
+        }.suffix(5).joined(separator: "\n")
+        return lines.isEmpty ? "请从应用菜单打开数据目录查看日志。" : lines
+    }
+    private func prepareIndependentData() -> Bool {
+        guard isIndependent else { return true }
+        let manager = FileManager.default
+        if manager.fileExists(atPath: independentData.appendingPathComponent(".dev.vars").path) { return true }
+        let alert = NSAlert(); alert.messageText = "设置独立版数据"
+        alert.informativeText = "新用户可创建本机数据。导入前请完全退出旧版，再选择旧项目的 runtime 文件夹；原数据不会被修改。"
+        alert.addButton(withTitle: "创建本机数据"); alert.addButton(withTitle: "导入旧版数据"); alert.addButton(withTitle: "取消")
+        let choice = alert.runModal()
+        if choice == .alertThirdButtonReturn { NSApp.terminate(nil); return false }
+        if choice == .alertFirstButtonReturn { return true }
+        let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
+        panel.prompt = "导入runtime文件夹"
+        guard panel.runModal() == .OK, let source = panel.url else { NSApp.terminate(nil); return false }
+        guard manager.fileExists(atPath: source.appendingPathComponent(".dev.vars").path),
+              manager.fileExists(atPath: source.appendingPathComponent("results").path) else {
+            showFatalError("请选择旧版项目的完整runtime文件夹，需包含结果数据与运行配置。")
+            return false
+        }
+        let temporary = independentData.deletingLastPathComponent().appendingPathComponent("import-" + UUID().uuidString)
+        do {
+            if manager.fileExists(atPath: independentData.path) {
+                showFatalError("目标数据目录已经存在，导入已停止，原数据未覆盖。请先检查该目录。")
+                return false
+            }
+            try manager.createDirectory(at: temporary.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try manager.copyItem(at: source, to: temporary)
+            try manager.moveItem(at: temporary, to: independentData)
+            return true
+        } catch {
+            try? manager.removeItem(at: temporary)
+            showFatalError("导入未完成，旧版数据保持原样：" + error.localizedDescription)
+            return false
+        }
     }
 
     private func buildMainMenu() {
@@ -49,6 +128,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "关于佳音考试管理", action: #selector(showAbout), keyEquivalent: "")
+        appMenu.addItem(withTitle: "打开数据目录", action: #selector(openDataDirectory), keyEquivalent: "")
+        appMenu.addItem(.separator())
         appMenu.addItem(
             withTitle: "退出\(appTitle)",
             action: #selector(NSApplication.terminate(_:)),
@@ -89,7 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     private func buildWindow() {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
-        configuration.userContentController.add(self, name: "exportSession")
+        configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "exportSession")
         configuration.userContentController.add(self, name: "workflow")
         configuration.userContentController.addUserScript(
             WKUserScript(
@@ -196,6 +278,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     private func startOrConnect() {
         checkServers { [weak self] available in
             guard let self else { return }
+            if available && self.isIndependent {
+                self.showFatalError("检测到同端口服务正在运行，请完全退出旧版后再打开独立版。")
+                return
+            }
             if available {
                 self.statusLabel.stringValue = "正在打开管理页面…"
                 self.loadSite()
@@ -216,13 +302,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         process.arguments = [wrapperURL.path]
         var environment = ProcessInfo.processInfo.environment
         environment["JOY_DESKTOP_BRIDGE_TOKEN"] = desktopBridgeToken
+        if isIndependent { environment["JOY_MERGE_RUNTIME_ROOT"] = independentData.path }
         process.environment = environment
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         process.terminationHandler = { [weak self] process in
             DispatchQueue.main.async {
                 guard let self, !self.isQuitting else { return }
-                self.showFatalError("本地服务已经停止。请关闭应用后重新打开。\n退出状态：\(process.terminationStatus)")
+                self.showFatalError("本地服务已停止（状态 \(process.terminationStatus)）。\n\(self.lastServiceError())")
             }
         }
 
@@ -255,19 +342,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
-    private func checkServers(completion: @escaping (Bool) -> Void) {
+    private func checkServers(requireAll: Bool = true, completion: @escaping (Bool) -> Void) {
         let group = DispatchGroup()
         let lock = NSLock()
-        var allAvailable = true
+        var allAvailable = requireAll
 
         for url in serviceURLs {
             group.enter()
             var request = URLRequest(url: url)
             request.timeoutInterval = 1
             URLSession.shared.dataTask(with: request) { _, response, _ in
-                let ok = (response as? HTTPURLResponse).map { (200..<500).contains($0.statusCode) } ?? false
+                let ok = (response as? HTTPURLResponse).map { (requireAll ? (200..<500).contains($0.statusCode) : true) } ?? false
                 lock.lock()
-                allAvailable = allAvailable && ok
+                allAvailable = requireAll ? (allAvailable && ok) : (allAvailable || ok)
                 lock.unlock()
                 group.leave()
             }.resume()
@@ -360,30 +447,142 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             loadStage(index: 1)
             return
         }
+    }
+
+    // Every export explicitly chooses its own directory. Saving is acknowledged
+    // only after an atomic write, rather than after clicking a blob download.
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+        replyHandler: @escaping (Any?, String?) -> Void
+    ) {
         guard message.name == "exportSession",
               let body = message.body as? [String: Any],
-              let action = body["action"] as? String else { return }
-
-        switch action {
-        case "begin":
-            let folderName = body["folderName"] as? String ?? "学生成绩报告"
-            let createBatchFolder = body["createBatchFolder"] as? Bool ?? false
-            exportDownloadSession = ExportDownloadSession(
-                folderName: folderName,
-                createBatchFolder: createBatchFolder
-            )
-        case "end":
-            let session = exportDownloadSession
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak session] in
-                guard let self, let session,
-                      self.exportDownloadSession === session,
-                      !session.isChoosingDestination,
-                      session.pendingDownloads.isEmpty else { return }
-                self.exportDownloadSession = nil
-            }
-        default:
-            break
+              let action = body["action"] as? String else {
+            replyHandler(nil, "无法识别报告保存请求"); return
         }
+        if action == "begin" {
+            guard exportDownloadSession?.isChoosingDestination != true else {
+                replyHandler(nil, "请先完成当前保存位置的选择"); return
+            }
+            let session = ExportDownloadSession(
+                folderName: body["folderName"] as? String ?? "学生成绩报告",
+                createBatchFolder: body["createBatchFolder"] as? Bool ?? false
+            )
+            exportDownloadSession = session
+            session.isChoosingDestination = true
+            stageControl.isEnabled = false
+            let panel = NSOpenPanel()
+            panel.title = "选择报告保存位置"
+            panel.message = session.createBatchFolder
+                ? "系统将在所选位置新建本轮报告文件夹。保存完成后会显示实际路径。"
+                : "本轮报告将保存到所选文件夹。每轮导出均需重新选择位置。"
+            panel.prompt = "选择此文件夹"
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.canCreateDirectories = true
+            panel.allowsMultipleSelection = false
+            panel.beginSheetModal(for: window) { [weak self] result in
+                guard let self else { replyHandler(nil, "保存窗口已关闭"); return }
+                session.isChoosingDestination = false
+                guard result == .OK, let directory = panel.url else {
+                    if self.exportDownloadSession === session { self.exportDownloadSession = nil }
+                    self.stageControl.isEnabled = true
+                    self.recordReportExport("cancelled", session: session)
+                    replyHandler(false, nil); return
+                }
+                do {
+                    let destination = session.createBatchFolder
+                        ? self.uniqueDirectoryURL(in: directory, preferredName: session.folderName) : directory
+                    if session.createBatchFolder {
+                        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+                    }
+                    session.destinationDirectory = destination
+                    self.recordReportExport("begin", session: session)
+                    replyHandler(["accepted": true, "sessionId": session.id, "path": destination.path], nil)
+                } catch {
+                    self.exportDownloadSession = nil
+                    self.stageControl.isEnabled = true
+                    replyHandler(nil, "无法建立导出文件夹：\(error.localizedDescription)")
+                }
+            }
+            return
+        }
+        guard let session = exportDownloadSession,
+              body["sessionId"] as? String == session.id,
+              let directory = session.destinationDirectory else {
+            replyHandler(nil, "本轮保存会话已结束，请重新选择保存位置"); return
+        }
+        do {
+            if action == "save" {
+                guard let name = body["fileName"] as? String,
+                      !name.isEmpty, name != ".", name != "..",
+                      name == URL(fileURLWithPath: name).lastPathComponent,
+                      !name.contains("\\"),
+                      ["pdf", "zip"].contains(URL(fileURLWithPath: name).pathExtension.lowercased()),
+                      let encoded = body["base64"] as? String,
+                      let data = Data(base64Encoded: encoded), !data.isEmpty else {
+                    replyHandler(nil, "报告文件内容或名称无效"); return
+                }
+                let url = uniqueFileURL(in: directory, suggestedFilename: name)
+                try data.write(to: url, options: .atomic)
+                let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+                guard (attributes[.size] as? NSNumber)?.intValue == data.count else {
+                    throw NSError(domain: "JoyExport", code: 1, userInfo: [NSLocalizedDescriptionKey: "写入后文件大小不一致"])
+                }
+                session.savedPaths.append(url.path)
+                recordReportExport("saved", session: session, extra: ["file": url.path, "bytes": data.count])
+                replyHandler(["saved": true, "filePath": url.path], nil)
+            } else if action == "failure", let failure = body["failure"] as? [String: String] {
+                session.failures.append(failure)
+                guard recordReportExport("generation-failed", session: session, extra: ["failure": failure]) else {
+                    replyHandler(nil, "无法保存失败原因，已停止本轮导出"); return
+                }
+                replyHandler(["recorded": true], nil)
+            } else if action == "end" {
+                var manifest = body["manifest"] as? [String: Any] ?? [:]
+                manifest["savedPaths"] = session.savedPaths
+                manifest["generationFailures"] = session.failures
+                manifest["destination"] = directory.path
+                manifest["sessionId"] = session.id
+                let name = "导出清单-\(session.id).json"
+                let url = directory.appendingPathComponent(name)
+                try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]).write(to: url, options: .atomic)
+                recordReportExport("end", session: session, extra: ["savedCount": session.savedPaths.count, "manifest": url.path])
+                exportDownloadSession = nil
+                stageControl.isEnabled = true
+                replyHandler(["savedCount": session.savedPaths.count, "path": directory.path, "manifestPath": url.path], nil)
+            } else {
+                replyHandler(nil, "无法识别报告保存操作")
+            }
+        } catch {
+            recordReportExport("error", session: session, extra: ["message": error.localizedDescription])
+            if action == "end" { exportDownloadSession = nil; stageControl.isEnabled = true }
+            replyHandler(nil, "文件未能保存：\(error.localizedDescription)")
+        }
+    }
+
+    @discardableResult
+    private func recordReportExport(_ action: String, session: ExportDownloadSession, extra: [String: Any] = [:]) -> Bool {
+        var event = extra
+        event["time"] = ISO8601DateFormatter().string(from: Date())
+        event["action"] = action
+        event["sessionId"] = session.id
+        event["directory"] = session.destinationDirectory?.path ?? ""
+        do {
+            let directory = isIndependent ? independentData.appendingPathComponent("logs")
+                : FileManager.default.temporaryDirectory.appendingPathComponent("joy-exam-export-logs")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appendingPathComponent("report-exports.jsonl")
+            let data = try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) + Data([10])
+            if !FileManager.default.fileExists(atPath: url.path) { try data.write(to: url, options: .atomic) }
+            else {
+                let file = try FileHandle(forWritingTo: url)
+                defer { try? file.close() }
+                try file.seekToEnd(); try file.write(contentsOf: data)
+            }
+            return true
+        } catch { NSLog("报告导出日志写入失败：%@", error.localizedDescription); return false }
     }
 
     func webView(

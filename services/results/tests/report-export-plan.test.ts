@@ -2,27 +2,32 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { localExportStamp, planReportExport } from '../lib/report-export-plan';
 
-test('桌面报告导出按1、2至5、6至20、20以上分档', () => {
+test('桌面报告10人及以内保存独立PDF，11人起打包', () => {
   assert.deepEqual(planReportExport(1, true), {
-    kind: 'single-pdf', useFolderSession: false, createBatchFolder: false,
+    kind: 'single-pdf', useFolderSession: true, createBatchFolder: false,
   });
-  assert.deepEqual(planReportExport(5, true), {
+  assert.deepEqual(planReportExport(9, true), {
     kind: 'individual-pdfs', useFolderSession: true, createBatchFolder: false,
   });
-  assert.deepEqual(planReportExport(6, true), {
-    kind: 'single-zip', useFolderSession: false, createBatchFolder: false,
+  assert.deepEqual(planReportExport(10, true), {
+    kind: 'individual-pdfs', useFolderSession: true, createBatchFolder: false,
+  });
+  assert.deepEqual(planReportExport(11, true), {
+    kind: 'single-zip', useFolderSession: true, createBatchFolder: false,
   });
   assert.deepEqual(planReportExport(20, true), {
-    kind: 'single-zip', useFolderSession: false, createBatchFolder: false,
+    kind: 'single-zip', useFolderSession: true, createBatchFolder: false,
   });
   assert.deepEqual(planReportExport(21, true), {
     kind: 'split-zips', useFolderSession: true, createBatchFolder: true,
   });
 });
 
-test('普通浏览器在少量多人时回退为单ZIP，避免连续下载确认', () => {
-  assert.equal(planReportExport(2, false).kind, 'single-zip');
-  assert.equal(planReportExport(5, false).kind, 'single-zip');
+test('普通浏览器同样在10人及以内保存独立PDF', () => {
+  assert.equal(planReportExport(2, false).kind, 'individual-pdfs');
+  assert.equal(planReportExport(10, false).kind, 'individual-pdfs');
+  assert.equal(planReportExport(10, false).useFolderSession, false);
+  assert.equal(planReportExport(11, false).kind, 'single-zip');
   assert.equal(planReportExport(21, false).kind, 'split-zips');
   assert.equal(planReportExport(21, false).useFolderSession, false);
 });

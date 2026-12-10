@@ -1,5 +1,6 @@
 // Shared by D1 and the desktop SQLite runtime. This module contains no user data.
 export const DDL = [
+  `CREATE TABLE IF NOT EXISTS exam_archives (id TEXT PRIMARY KEY, archived_at TEXT NOT NULL, reason TEXT NOT NULL, state TEXT NOT NULL, students TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS templates (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, UNIQUE(kind,name))`,
   `CREATE TABLE IF NOT EXISTS exam_state (id INTEGER PRIMARY KEY CHECK(id=1), config TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, published TEXT NOT NULL DEFAULT 'closed', batch_id TEXT, imported_at TEXT, source_file_name TEXT, is_demo INTEGER NOT NULL DEFAULT 1)`,
   `CREATE TABLE IF NOT EXISTS students (exam_no TEXT PRIMARY KEY, name TEXT NOT NULL, branch TEXT NOT NULL DEFAULT 'XX 分校', scores TEXT NOT NULL, total TEXT NOT NULL, source_data TEXT NOT NULL DEFAULT '{}')`,

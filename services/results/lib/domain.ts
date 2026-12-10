@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js';
 import { z } from 'zod';
+import { reportProfileSchema, reportBand, reportDimensionScore } from './report-profile';
 
 export const PARTS = [
   { id: 'L1', label: 'Listening Part1', max: 5 },
@@ -211,6 +212,7 @@ const admissionSchema = z
 export const configSchema = z
   .object({
     analysis: analysisSchema.default(defaultAnalysis),
+    reportOnly: reportProfileSchema.optional(),
     paperSource: z
       .object({
         id: z.uuid(),
@@ -423,7 +425,8 @@ export function gradeFor(
   return index < 0 ? null : index;
 }
 export function resultFor(student: Student, config: Config, isDemo: boolean) {
-  const qualifiedForInterview =
+  const profile = config.reportOnly;
+  const qualifiedForInterview = !profile &&
     (config.admission.oralInterviewCutoff === null ||
       new Decimal(student.total).gte(config.admission.oralInterviewCutoff)) &&
     config.analysis.dimensions.every((dimension, index) => {
@@ -441,6 +444,8 @@ export function resultFor(student: Student, config: Config, isDemo: boolean) {
       return actual.div(max).gte(config.admission.dimensionCutoffs[index]);
     });
   return {
+    reportProfile: profile ?? null,
+    overallGrade: profile ? student.sourceData?.['等级'] ?? '' : '',
     name: student.name,
     branch: student.branch || 'XX 分校',
     className: student.className || '',
@@ -465,7 +470,16 @@ export function resultFor(student: Student, config: Config, isDemo: boolean) {
         : config.admission.courseMessage,
       note: config.admission.note,
     },
-    dimensions: config.analysis.dimensions.map((d, i) => {
+    dimensions: profile ? profile.dimensions.map((d, i) => {
+      const actual = reportDimensionScore(profile, d.id, student.scores);
+      const band = reportBand(profile, i, actual);
+      const radius = { '待加强': 0.125, '良好': 0.5, '优秀': 0.875 }[band.grade];
+      return {
+        id:d.id, name:d.name, coefficient:String(radius), percent:radius*100, grade:band.grade,
+        gradeDescriptions:d.scoreBands.map(b=>({grade:b.grade,description:b.paragraphs[0],selected:b.grade===band.grade})),
+        evaluation:{title:`${d.name} ${band.grade}`,paragraphs:band.paragraphs,image:'',placeholder:false},
+      };
+    }) : config.analysis.dimensions.map((d, i) => {
       const actual = d.parts.reduce(
         (sum, id) => sum.plus(student.scores[id]),
         new Decimal(0),
@@ -516,6 +530,7 @@ export function readiness(state: State): string[] {
   const issues = [];
   if (!state.count) issues.push('尚未导入学生成绩');
   if (state.isDemoData) issues.push('当前为测试数据');
+  if (state.config.reportOnly) return issues;
   if (
     !state.config.thresholdsConfirmed ||
     state.config.dimensions.some((d) => !isComplete(d.rules))

@@ -76,6 +76,25 @@ function host(
       return { PageConfiguration: 'PageConfiguration' };
     if (name.endsWith('back-cover')) return { BackCover: 'BackCover' };
     if (name === './student-entry') return { StudentEntry: 'StudentEntry' };
+    if (name === './report-preview-scale')
+      return { ReportPreviewScaleControl: 'ReportPreviewScaleControl' };
+    if (name === './student-report-preview')
+      return { StudentReportPreview: 'StudentReportPreview' };
+    if (name === './exam-type-select')
+      return { ExamTypeSelect: 'ExamTypeSelect' };
+    if (name === './student-information-editor')
+      return { StudentInformationEditor: 'StudentInformationEditor' };
+    if (name === '@/lib/student-information')
+      return {
+        normalizeYearLevel: (v: unknown) => v,
+        studentInformationIssues: () => [],
+      };
+    if (name === './report-only-editor')
+      return { ReportOnlyEditor: 'ReportOnlyEditor' };
+    if (name === '@/lib/report-profile')
+      return {
+        effectiveAnalysis: (config: { analysis: unknown }) => config.analysis,
+      };
     if (name === './report-export') return { ReportExport: 'ReportExport' };
     if (name === './report-pages') return { ReportPages: 'ReportPages' };
     if (name === '@/lib/student-entry') return studentEntry;
@@ -169,95 +188,84 @@ const shared = () => ({
   },
 });
 
-test('成绩导入默认使用指定套卷，切换即采用最新版本，无刷新按钮且下载在独立右侧区域', async () => {
+test('只有一个换卷入口，取消保留当前卷，确认后切换并要求新名单', async () => {
   const config = domain.defaultConfig();
-  const snapshot = {
+  config.paperSource = { id: 'P', name: '原卷', revision: 2 };
+  let snapshot = {
     config,
     revision: 1,
-    count: 1,
+    count: 8,
     published: 'closed',
     readiness: [],
     demoAllowed: true,
     formalAllowed: false,
   };
-  const preferred = {
-    id: 'P',
-    name: '学业水平统测｜英语2608',
-    revision: 2,
-    kind: 'paper',
-    data: templates.paperFrom(config),
-  };
-  const alternate = { ...preferred, id: 'Q', name: '另一套卷', revision: 3 };
+  const p = {
+      id: 'P',
+      name: '原卷',
+      revision: 2,
+      kind: 'paper',
+      data: templates.paperFrom(config),
+    },
+    q = { ...p, id: 'Q', name: '新卷', revision: 4 };
+  const writes: RuntimeValue[] = [];
   const h = host('components/admin.tsx', 'AdminScreen');
-  h.api(async (path: string) =>
-    path === 'state'
-      ? snapshot
-      : path === 'templates'
-        ? { templates: [preferred, alternate] }
-        : { students: [] },
-  );
+  h.api(async (path: string, method: string, data: RuntimeValue) => {
+    if (path === 'state') return snapshot;
+    if (path === 'templates') return { templates: [p, q] };
+    if (path === 'archives') return { archives: [] };
+    if (path === 'papers/apply') {
+      writes.push(data);
+      snapshot = {
+        ...snapshot,
+        revision: 2,
+        count: 0,
+        config: {
+          ...config,
+          paperSource: { id: 'Q', name: '新卷', revision: 4 },
+        },
+      };
+      return { ok: true };
+    }
+    return { students: [] };
+  });
   h.render();
   h.flushEffects();
   await new Promise(setImmediate);
   h.render();
-  h.render();
-  await nodes(h.render())
-    .find((n) => n.type === 'button' && text(n) === '成绩导入')
-    .props.onClick();
-  await new Promise(setImmediate);
+  assert.equal(
+    nodes(h.render()).filter((n) => n.type === 'TemplateSelect').length,
+    1,
+  );
   assert.equal(node(h.render(), 'TemplateSelect').props.value, 'P');
-  assert.ok(!text(h.render()).includes('刷新可用试卷'));
-  assert.ok(!text(h.render()).includes('先选套卷，再维护卷内配套内容'));
-  assert.ok(text(h.render()).includes('学生姓名仅使用中文名'));
-  assert.ok(text(h.render()).includes('数据类型'));
-  let dataKinds = nodes(h.render()).filter(
-    (n) => n.type === 'input' && n.props.type === 'radio',
-  );
-  assert.deepEqual(
-    dataKinds.map((n) => [n.props.value, n.props.checked]),
-    [
-      ['formal', true],
-      ['demo', false],
-    ],
-  );
-  dataKinds[1].props.onChange();
-  dataKinds = nodes(h.render()).filter(
-    (n) => n.type === 'input' && n.props.type === 'radio',
-  );
-  assert.deepEqual(
-    dataKinds.map((n) => n.props.checked),
-    [false, true],
+  h.accept(false);
+  node(h.render(), 'TemplateSelect').props.onChange('Q');
+  await new Promise(setImmediate);
+  assert.equal(writes.length, 0);
+  assert.equal(node(h.render(), 'TemplateSelect').props.value, 'P');
+  h.accept(true);
+  node(h.render(), 'TemplateSelect').props.onChange('Q');
+  await new Promise(setImmediate);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].paperTemplateId, 'Q');
+  assert.equal(node(h.render(), 'TemplateSelect').props.value, 'Q');
+  assert.ok(text(h.render()).includes('等待导入新名单'));
+  assert.equal(
+    nodes(h.render()).filter((n) => n.type === 'TemplateSelect').length,
+    1,
   );
   const links = nodes(h.render()).filter(
     (n) => n.type === 'a' && n.props.download,
   );
+  assert.equal(links.length, 2);
   assert.ok(
     links.every(
       (n) =>
-        n.props.href.includes('paperTemplateId=P') &&
-        n.props.href.includes('paperRevision=2'),
+        n.props.href.includes('paperTemplateId=Q') &&
+        n.props.href.includes('paperRevision=4'),
     ),
   );
-  assert.equal(
-    nodes(h.render()).filter(
-      (n) => n.props?.className === 'actions import-downloads',
-    ).length,
-    1,
-  );
-  alternate.revision = 4;
-  node(h.render(), 'TemplateSelect').props.onChange('Q');
-  await new Promise(setImmediate);
-  assert.equal(node(h.render(), 'TemplateSelect').props.value, 'Q');
-  assert.ok(
-    nodes(h.render())
-      .filter((n) => n.type === 'a' && n.props.download)
-      .every((n) => n.props.href.includes('paperRevision=4')),
-  );
-  assert.equal(h.requests.length, 0);
-  node(h.render(), 'TemplateSelect').props.onChange('');
-  await new Promise(setImmediate);
-  assert.equal(node(h.render(), 'TemplateSelect').props.value, '');
-  assert.ok(node(h.render(), 'StudentEntry'));
+  assert.ok(!text(h.render()).includes('用于当前考试'));
 });
 
 test('单人补录先校验后确认，取消不写；成功清空草稿，失败不清空输入且批次变化禁止提交', async () => {
@@ -1051,5 +1059,83 @@ test('阈值编辑先展开，填入连续分档立即更新真正payload，保�
   assert.deepEqual(
     calls[0][2].data.dimensions[0].rules,
     domain.continuousRules(),
+  );
+});
+
+test('考试类型切换仅列出本类卷子，未保存的定位测编辑取消切换后保留', async () => {
+  const cfg = domain.defaultConfig();
+  cfg.dimensions.forEach((d) => {
+    d.rules = domain.continuousRules();
+  });
+  const academic = {
+    id: 'A',
+    name: '学业水平统测｜英语2608',
+    revision: 0,
+    kind: 'paper',
+    data: templates.paperFrom(cfg),
+  };
+  const source = paperTemplateFile.parsePaperTemplateFile(
+    readFileSync(
+      new URL(
+        '../public/report-templates/26-positioning-english.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  );
+  const positioning = {
+    id: 'P',
+    name: '定位测当前卷',
+    revision: 0,
+    kind: 'paper',
+    data: source.paper,
+  };
+  const h = host('components/paper-workspace.tsx', 'PaperWorkspace', {
+    ...shared(),
+    config: cfg,
+    templates: [academic, positioning],
+    onDirtyChange: () => {},
+  });
+  h.render();
+  h.render();
+  assert.equal(node(h.render(), 'ExamTypeSelect').props.value, 'academic');
+  assert.deepEqual(
+    node(h.render(), 'TemplateSelect').props.templates.map(
+      (t: RuntimeValue) => t.id,
+    ),
+    ['A'],
+  );
+  node(h.render(), 'ExamTypeSelect').props.onChange('positioning');
+  await new Promise(setImmediate);
+  assert.equal(node(h.render(), 'ExamTypeSelect').props.value, 'positioning');
+  assert.deepEqual(
+    node(h.render(), 'TemplateSelect').props.templates.map(
+      (t: RuntimeValue) => t.id,
+    ),
+    ['P'],
+  );
+  await node(h.render(), 'TemplateSelect').props.onChange('P');
+  await new Promise(setImmediate);
+  const editor = node(h.render(), 'ReportOnlyEditor');
+  const profile = structuredClone(editor.props.profile);
+  profile.typography.bodySize = 14;
+  editor.props.onChange(profile);
+  h.accept(false);
+  node(h.render(), 'ExamTypeSelect').props.onChange('academic');
+  await new Promise(setImmediate);
+  assert.equal(node(h.render(), 'ExamTypeSelect').props.value, 'positioning');
+  assert.equal(
+    node(h.render(), 'ReportOnlyEditor').props.profile.typography.bodySize,
+    14,
+  );
+  h.accept(true);
+  node(h.render(), 'ExamTypeSelect').props.onChange('academic');
+  await new Promise(setImmediate);
+  assert.equal(node(h.render(), 'ExamTypeSelect').props.value, 'academic');
+  assert.deepEqual(
+    node(h.render(), 'TemplateSelect').props.templates.map(
+      (t: RuntimeValue) => t.id,
+    ),
+    ['A'],
   );
 });

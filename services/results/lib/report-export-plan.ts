@@ -6,11 +6,11 @@ export type ReportExportPlan = {
 
 export function planReportExport(count: number, desktopFolderSupport: boolean): ReportExportPlan {
   if (count <= 1)
-    return { kind: 'single-pdf', useFolderSession: false, createBatchFolder: false };
-  if (count <= 5 && desktopFolderSupport)
-    return { kind: 'individual-pdfs', useFolderSession: true, createBatchFolder: false };
+    return { kind: 'single-pdf', useFolderSession: desktopFolderSupport, createBatchFolder: false };
+  if (count <= 10)
+    return { kind: 'individual-pdfs', useFolderSession: desktopFolderSupport, createBatchFolder: false };
   if (count <= 20)
-    return { kind: 'single-zip', useFolderSession: false, createBatchFolder: false };
+    return { kind: 'single-zip', useFolderSession: desktopFolderSupport, createBatchFolder: false };
   return {
     kind: 'split-zips',
     useFolderSession: desktopFolderSupport,

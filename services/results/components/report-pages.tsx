@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { fitReportPages } from '@/lib/report-layout';
+import { PositioningReport } from './positioning-report';
 import { reportHeadingText } from '@/lib/report-heading';
 import type { Result } from '@/lib/domain';
 import type { ReportPreviewScale } from './report-preview-scale';
@@ -155,6 +156,7 @@ export function ReportPages({ result, previewScale = 100 }: { result: Result; pr
     document.fonts.addEventListener('loadingdone', fit);
     return () => { active = false; document.fonts.removeEventListener('loadingdone', fit); };
   }, [result, previewScale]);
+  if (result.reportProfile) return <PositioningReport result={result} />;
   const fontStyle = previewScale === 100 ? undefined : Object.fromEntries(
     REPORT_FONT_SIZES.map((size) => [`--report-font-${size}`, `${previewFontSize(size, previewScale)}px`]),
   ) as CSSProperties;

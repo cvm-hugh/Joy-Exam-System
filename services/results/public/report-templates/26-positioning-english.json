@@ -1,0 +1,738 @@
+{
+  "format": "joy-exam-paper-template",
+  "version": 1,
+  "name": "定位测英语 · 当前卷",
+  "exportedAt": "2026-12-08T13:05:01.491Z",
+  "paper": {
+    "analysis": {
+      "parts": [
+        {
+          "id": "L1",
+          "label": "Listening Part1",
+          "max": 5
+        },
+        {
+          "id": "L2",
+          "label": "Listening Part2",
+          "max": 5
+        },
+        {
+          "id": "L3",
+          "label": "Listening Part3",
+          "max": 5
+        },
+        {
+          "id": "W1",
+          "label": "Written Test Part1",
+          "max": 5
+        },
+        {
+          "id": "W2",
+          "label": "Written Test Part2",
+          "max": 5
+        },
+        {
+          "id": "W3",
+          "label": "Written Test Part3",
+          "max": 10
+        },
+        {
+          "id": "W4",
+          "label": "Written Test Part4",
+          "max": 5
+        },
+        {
+          "id": "W5",
+          "label": "Written Test Part5",
+          "max": 5
+        },
+        {
+          "id": "W6",
+          "label": "Written Test Part6",
+          "max": 5
+        },
+        {
+          "id": "W7",
+          "label": "Written Test Part7",
+          "max": 7
+        },
+        {
+          "id": "W8",
+          "label": "Written Test Part8",
+          "max": 8
+        },
+        {
+          "id": "WR",
+          "label": "Writing",
+          "max": 15
+        }
+      ],
+      "dimensions": [
+        {
+          "id": "listening",
+          "name": "听力理解",
+          "parts": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        {
+          "id": "vocabulary",
+          "name": "词汇运用",
+          "parts": [
+            "W1",
+            "W2"
+          ]
+        },
+        {
+          "id": "grammar",
+          "name": "语法运用",
+          "parts": [
+            "W3",
+            "W7"
+          ]
+        },
+        {
+          "id": "communication",
+          "name": "交际能力",
+          "parts": [
+            "W4",
+            "W5"
+          ]
+        },
+        {
+          "id": "reading",
+          "name": "阅读理解",
+          "parts": [
+            "W6",
+            "W7",
+            "W8"
+          ]
+        },
+        {
+          "id": "writing",
+          "name": "写作能力",
+          "parts": [
+            "WR"
+          ]
+        }
+      ]
+    },
+    "reportOnly": {
+      "kind": "positioning-english",
+      "name": "护航计划阶段学情摸底测评（定位测）-英语",
+      "styleId": "26-english-red-white-portrait",
+      "typography": {
+        "englishFont": "Baloo 2",
+        "englishSize": 43,
+        "chineseHeadingFont": "85B",
+        "chineseHeadingSize": 20,
+        "bodyFont": "45R",
+        "bodySize": 13
+      },
+      "dimensions": [
+        {
+          "id": "single_choice",
+          "name": "单项选择",
+          "maxScore": 10,
+          "scoreBands": [
+            {
+              "minScore": 0,
+              "maxScore": 5,
+              "grade": "待加强",
+              "paragraphs": [
+                "按小学语法清单逐项过——一般现在时（三单）、现在进行时、一般过去时、名词单复数与冠词等；每项先看讲解，再做配套练习，准确率达到 90% 以上，再进下一项。",
+                "读题干划出时间词和主语 → 判断题目考的是时态、词义、搭配等哪一类 → 先排掉明显不通的选项 → 选完把整句默读一遍。",
+                "四个选项里两个意思相近，答案多半在其中一个，再看搭配；不会的先跳过，用前后能确定的词反推。"
+              ]
+            },
+            {
+              "minScore": 6,
+              "maxScore": 6,
+              "grade": "良好",
+              "paragraphs": [
+                "按七年级语法清单逐项过——一般将来时、比较级最高级、情态动词、宾语从句语序等；每项先看讲解，再做配套练习，准确率达到 90% 以上，再进下一项。",
+                "先定考点 → 用规则排掉一半 → 再用词义和搭配排掉一个 → 剩下的代回原句读一遍。",
+                "代词题先看它指代的前一句；时态题先找时间状语；固定搭配整块背（动词+介词），不拆开记中文。"
+              ]
+            },
+            {
+              "minScore": 7,
+              "maxScore": 10,
+              "grade": "优秀",
+              "paragraphs": [
+                "按八年级语法清单逐项过——现在完成时、被动语态、宾语从句时态呼应、定语从句等；只求认得结构、能选出答案。",
+                "先看四个选项的差异（时态／语态／连词等）→ 回原句找决定性线索 → 排掉两个 → 剩下的按哪个更贴语境定。",
+                "反复错的规则记进错题笔记，做题前扫一眼；近义选项记搭配，不记中文意思。"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cloze",
+          "name": "完形填空",
+          "maxScore": 10,
+          "scoreBands": [
+            {
+              "minScore": 0,
+              "maxScore": 6,
+              "grade": "待加强",
+              "paragraphs": [
+                "先补句子成分和基础词块——主谓宾怎么分、常见动词短语、连接词 and／but／so／because 等；每天分析 5 个课本长句。",
+                "先通读一遍，知道文章讲什么 → 逐空先猜一个意思 → 再看选项选最接近的 → 最后通读检查。",
+                "答案线索在空格前后各一句之内，前后都看；四个选项都不熟时，选和上下文重复出现的那个词。"
+              ]
+            },
+            {
+              "minScore": 7,
+              "maxScore": 8,
+              "grade": "良好",
+              "paragraphs": [
+                "按七年级词表过一词多义、近义辨析、however／although／instead 这类连接词、常见动宾搭配等；每类配 3 个例句先背，再做 10 题。",
+                "通读定主题 → 按空判词性 → 用复现、搭配、逻辑三条筛 → 回读查人称和时态一致。",
+                "先做有把握的空，难的留最后，用已填的词反推；转折词后面常是答案。"
+              ]
+            },
+            {
+              "minScore": 9,
+              "maxScore": 10,
+              "grade": "优秀",
+              "paragraphs": [
+                "按八年级篇目的用词补——抽象名词、短语动词、从句连接词、作者态度词等；每两周过一组，配 1 篇同难度篇目。",
+                "给每段标功能（起因／经过／结果／议论等）→ 判每空考词义还是逻辑 → 顺着段落功能定位 → 最后整体核对。",
+                "选项里出现原文同义词复现的优先；两个近义选项看搭配对象；拿不准时选语气最中性的。"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reading",
+          "name": "阅读理解",
+          "maxScore": 10,
+          "scoreBands": [
+            {
+              "minScore": 0,
+              "maxScore": 7,
+              "grade": "待加强",
+              "paragraphs": [
+                "先把高频题干词认全——main idea、detail、infer、probably、according to 等；再按六年级词表把高频阅读词过一遍，只认不拼。",
+                "先读题干圈关键词 → 回原文找意思相近的那句 → 对照选项逐个排除 → 主旨题看首段和尾段。",
+                "选项里有 all／never／only 这类绝对词多半是错的；原文没提过的不要选；图表数字题先在图上标出来。"
+              ]
+            },
+            {
+              "minScore": 8,
+              "maxScore": 9,
+              "grade": "良好",
+              "paragraphs": [
+                "按七年级阅读面补——同义替换（buy—purchase）、指代词、段落主旨词、信号词等；每类配 3 组「原文句＋改写句」，先认再做题。",
+                "扫题干定题型 → 细节题定位到句 → 推断题找依据句 → 主旨题串每段首句 → 五选五看代词和逻辑词。",
+                "五选五先做有明显代词（it／they／this）的空；和原文「长得最像」的选项多是干扰项，同义改写才是答案。"
+              ]
+            },
+            {
+              "minScore": 10,
+              "maxScore": 10,
+              "grade": "优秀",
+              "paragraphs": [
+                "按八年级选材补——长难句拆解、作者意图词、篇章结构（总分／对比／因果等）；由老师带读 1 篇长文，讲清结构再让孩子自己读。",
+                "先 2 分钟抓全文结构 → 按题型逐题定位 → 推断题写一句依据 → 复查只看犹豫的那两题。",
+                "推断题的答案往往要「往前一步」，原句照搬多是坑；态度题看形容词和副词；时间紧先做细节，主旨放最后。"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "word_usage",
+          "name": "词语运用",
+          "maxScore": 10,
+          "scoreBands": [
+            {
+              "minScore": 0,
+              "maxScore": 2,
+              "grade": "待加强",
+              "paragraphs": [
+                "拼写按六年级词表逐册过，重点补高频名词、动词、形容词等；家长报听写，每天 15 词，错词当天重抄 3 遍。",
+                "看空前后判词性 → 想对应中文和英文 → 拼写 → 检查形式（单复数／时态／比较级）。",
+                "写完把整句读一遍，看动词和主语对不对；拼不出来先写确定的前几个字母，别整格空着。"
+              ]
+            },
+            {
+              "minScore": 3,
+              "maxScore": 4,
+              "grade": "良好",
+              "paragraphs": [
+                "词汇按七年级词表补，同时补常见词根词缀（-er／-ly／-tion／-ful）、不规则动词表、形容词比较级等。",
+                "通读定词性 → 按句意选词 → 变形（名词复数、动词时态、形容词变副词等）→ 通读检查一遍。",
+                "括号里给词的题，先看它在句中做什么成分再变形；首字母填空先想 3 个候选词，再按搭配筛掉两个。"
+              ]
+            },
+            {
+              "minScore": 5,
+              "maxScore": 10,
+              "grade": "优秀",
+              "paragraphs": [
+                "词汇按八年级词表补，每天 5 词，重点补派生词和固定搭配等；周末抽测 20 词，家长报中文、孩子写英文。",
+                "先通读全文定主题 → 逐空判词性 → 变形后回读该句 → 最后统一查时态和人称。",
+                "一词多性时按空前后定；同一篇里时态通常统一，用它反查；拼写拿不准先用确定的前后缀占位。"
+              ]
+            }
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "id": "single_choice",
+          "label": "单项选择",
+          "max": 10,
+          "dimensionId": "single_choice"
+        },
+        {
+          "id": "cloze",
+          "label": "完形填空",
+          "max": 10,
+          "dimensionId": "cloze"
+        },
+        {
+          "id": "reading",
+          "label": "阅读理解",
+          "max": 10,
+          "dimensionId": "reading"
+        },
+        {
+          "id": "word_usage",
+          "label": "词语运用",
+          "max": 10,
+          "dimensionId": "word_usage"
+        }
+      ]
+    },
+    "dimensions": [
+      {
+        "id": "listening",
+        "rules": [
+          {
+            "min": 0.8,
+            "max": 1,
+            "includeMax": true
+          },
+          {
+            "min": 0.6,
+            "max": 0.8,
+            "includeMax": false
+          },
+          {
+            "min": 0.4,
+            "max": 0.6,
+            "includeMax": false
+          },
+          {
+            "min": 0,
+            "max": 0.4,
+            "includeMax": false
+          }
+        ],
+        "evaluations": [
+          {
+            "title": "听力理解 · 卓越",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "听力理解 · 优秀",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "听力理解 · 良好",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "听力理解 · 待加强",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          }
+        ]
+      },
+      {
+        "id": "vocabulary",
+        "rules": [
+          {
+            "min": 0.8,
+            "max": 1,
+            "includeMax": true
+          },
+          {
+            "min": 0.6,
+            "max": 0.8,
+            "includeMax": false
+          },
+          {
+            "min": 0.4,
+            "max": 0.6,
+            "includeMax": false
+          },
+          {
+            "min": 0,
+            "max": 0.4,
+            "includeMax": false
+          }
+        ],
+        "evaluations": [
+          {
+            "title": "词汇运用 · 卓越",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "词汇运用 · 优秀",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "词汇运用 · 良好",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "词汇运用 · 待加强",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          }
+        ]
+      },
+      {
+        "id": "grammar",
+        "rules": [
+          {
+            "min": 0.8,
+            "max": 1,
+            "includeMax": true
+          },
+          {
+            "min": 0.6,
+            "max": 0.8,
+            "includeMax": false
+          },
+          {
+            "min": 0.4,
+            "max": 0.6,
+            "includeMax": false
+          },
+          {
+            "min": 0,
+            "max": 0.4,
+            "includeMax": false
+          }
+        ],
+        "evaluations": [
+          {
+            "title": "语法运用 · 卓越",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "语法运用 · 优秀",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "语法运用 · 良好",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "语法运用 · 待加强",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          }
+        ]
+      },
+      {
+        "id": "communication",
+        "rules": [
+          {
+            "min": 0.8,
+            "max": 1,
+            "includeMax": true
+          },
+          {
+            "min": 0.6,
+            "max": 0.8,
+            "includeMax": false
+          },
+          {
+            "min": 0.4,
+            "max": 0.6,
+            "includeMax": false
+          },
+          {
+            "min": 0,
+            "max": 0.4,
+            "includeMax": false
+          }
+        ],
+        "evaluations": [
+          {
+            "title": "交际能力 · 卓越",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "交际能力 · 优秀",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "交际能力 · 良好",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "交际能力 · 待加强",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          }
+        ]
+      },
+      {
+        "id": "reading",
+        "rules": [
+          {
+            "min": 0.8,
+            "max": 1,
+            "includeMax": true
+          },
+          {
+            "min": 0.6,
+            "max": 0.8,
+            "includeMax": false
+          },
+          {
+            "min": 0.4,
+            "max": 0.6,
+            "includeMax": false
+          },
+          {
+            "min": 0,
+            "max": 0.4,
+            "includeMax": false
+          }
+        ],
+        "evaluations": [
+          {
+            "title": "阅读理解 · 卓越",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "阅读理解 · 优秀",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "阅读理解 · 良好",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "阅读理解 · 待加强",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          }
+        ]
+      },
+      {
+        "id": "writing",
+        "rules": [
+          {
+            "min": 0.8,
+            "max": 1,
+            "includeMax": true
+          },
+          {
+            "min": 0.6,
+            "max": 0.8,
+            "includeMax": false
+          },
+          {
+            "min": 0.4,
+            "max": 0.6,
+            "includeMax": false
+          },
+          {
+            "min": 0,
+            "max": 0.4,
+            "includeMax": false
+          }
+        ],
+        "evaluations": [
+          {
+            "title": "写作能力 · 卓越",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "写作能力 · 优秀",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "写作能力 · 良好",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          },
+          {
+            "title": "写作能力 · 待加强",
+            "paragraphs": [
+              "本维度的能力表现正在完善中。",
+              "可结合日常学习情况持续巩固。",
+              "建议根据学习节奏制定下一步计划。"
+            ],
+            "image": "",
+            "placeholder": true
+          }
+        ]
+      }
+    ],
+    "paragraphTitles": [
+      "表现观察",
+      "学习建议",
+      "下一步方向"
+    ],
+    "contentConfirmed": false,
+    "admission": {
+      "enabled": true,
+      "dimensionCutoffs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "oralInterviewCutoff": null,
+      "interviewMessage": "Congratulations！🎉\n\n恭喜你获得「进阶班」入学资格\n可继续学习佳音课程\n\n并取得「精修班」\n🏆口试选拔考试资格🏆",
+      "courseMessage": "Congratulations！🎉\n\n恭喜你获得「进阶班」入学资格\n可继续学习佳音课程",
+      "note": ""
+    }
+  },
+  "assets": []
+}

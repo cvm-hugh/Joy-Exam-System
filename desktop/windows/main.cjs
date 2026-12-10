@@ -132,19 +132,57 @@ async function fatal(message) {
 }
 async function exportControl(message) {
   if (!message || typeof message !== 'object') return false;
-  if (message.action === 'end') { exportSession = null; return true; }
-  if (message.action !== 'begin' || exportSession) return false;
-  const current = { destination: null };
-  exportSession = current;
-  try {
-    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: '选择学生成绩报告保存位置', properties: ['openDirectory', 'createDirectory'] });
-    if (canceled || !filePaths[0]) { exportSession = null; views.results.webContents.send('joy-export-cancelled'); return false; }
-    let destination = filePaths[0];
-    if (message.createBatchFolder === true) { destination = availablePath(destination, safeName(message.folderName || '学生成绩报告'), true); fs.mkdirSync(destination); }
-    current.destination = destination;
-    return true;
-  } catch (error) { log(error.message); exportSession = null; views.results.webContents.send('joy-export-cancelled'); return false; }
+  if (message.action === 'begin') {
+    if (exportSession?.choosing) throw new Error('请先完成当前保存位置的选择');
+    const current = { id: randomBytes(16).toString('hex'), destination: null, choosing: true, files: [], failures: [] };
+    exportSession = current;
+    try {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: '选择学生成绩报告保存位置', properties: ['openDirectory', 'createDirectory'] });
+      current.choosing = false;
+      if (canceled || !filePaths[0]) { exportSession = null; return false; }
+      let destination = filePaths[0];
+      if (message.createBatchFolder === true) { destination = availablePath(destination, safeName(message.folderName || '学生成绩报告'), true); fs.mkdirSync(destination); }
+      current.destination = destination;
+      log(`报告导出开始：${current.id} ${destination}`);
+      return { accepted: true, sessionId: current.id, path: destination };
+    } catch (error) { exportSession = null; throw error; }
+  }
+  const current = exportSession;
+  if (!current?.destination || message.sessionId !== current.id) throw new Error('本轮保存会话已结束，请重新选择保存位置');
+  if (message.action === 'save') {
+    const name = String(message.fileName || '');
+    if (!name || path.basename(name) !== name || !/\.(pdf|zip)$/i.test(name) || typeof message.base64 !== 'string') throw new Error('报告文件内容或名称无效');
+    const bytes = Buffer.from(message.base64, 'base64');
+    if (!bytes.length) throw new Error('报告文件内容为空');
+    const destination = availablePath(current.destination, safeName(name));
+    const temporary = destination + '.' + current.id + '.tmp';
+    try {
+      fs.writeFileSync(temporary, bytes, { flag: 'wx' });
+      if (fs.statSync(temporary).size !== bytes.length) throw new Error('写入后文件大小不一致');
+      fs.renameSync(temporary, destination);
+    } finally { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); }
+    current.files.push(destination);
+    log(`报告文件保存成功：${current.id} ${destination} ${bytes.length} bytes`);
+    return { saved: true, filePath: destination };
+  }
+  if (message.action === 'failure') {
+    current.failures.push(message.failure);
+    const directory = path.join(runtimeRoot, 'logs');
+    fs.mkdirSync(directory, { recursive: true });
+    fs.appendFileSync(path.join(directory, 'report-exports.jsonl'), JSON.stringify({time: new Date().toISOString(), action: 'generation-failed', sessionId: current.id, failure: message.failure}) + '\n');
+    return { recorded: true };
+  }
+  if (message.action === 'end') {
+    try {
+      const manifestPath = path.join(current.destination, `导出清单-${current.id}.json`);
+      fs.writeFileSync(manifestPath, JSON.stringify({ ...message.manifest, generationFailures: current.failures, savedPaths: current.files, destination: current.destination, sessionId: current.id }, null, 2), { flag: 'wx' });
+      log(`报告导出结束：${current.id} ${current.files.length} files ${manifestPath}`);
+      return { savedCount: current.files.length, path: current.destination, manifestPath };
+    } finally { if (exportSession === current) exportSession = null; }
+  }
+  throw new Error('无法识别报告保存操作');
 }
+
 function installDownloads(browserSession) {
   browserSession.on('will-download', (_event, item, contents) => {
     if (contents !== views.results?.webContents && contents !== views.scanner?.webContents) { item.cancel(); return; }

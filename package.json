@@ -9,13 +9,19 @@
     "setup": "zsh scripts/setup-local.sh",
     "start": "zsh scripts/start-local.sh",
     "build": "npm --prefix services/results run build",
-    "desktop:build": "zsh scripts/build-macos-app.sh",
+    "desktop:build": ".venv/bin/python scripts/build-macos-independent.py",
     "check:source": "node scripts/check-source-independence.mjs",
     "check": "npm run check:source && node scripts/check-python-source.mjs && npm --prefix services/results run typecheck && npm --prefix services/results run lint",
     "test": "zsh scripts/test-local.sh",
     "test:review-ui": ".venv/bin/python -B scripts/verify-review-ui.py",
+    "test:report:macos": "node scripts/verify-report-webkit.mjs",
+    "test:macos-bundle": ".venv/bin/python -B scripts/verify-macos-bundle.py",
+    "test:positioning:macos": "node scripts/verify-positioning-webkit.mjs",
+    "test:positioning-report": "node scripts/verify-positioning-report.mjs",
+    "test:report-export-ui": "node scripts/verify-report-export-ui.mjs",
     "desktop:build:windows": "node scripts/build-windows.mjs",
-    "desktop:check:windows": "npm --prefix desktop/windows run check && node --check scripts/build-windows.mjs"
+    "desktop:check:windows": "npm --prefix desktop/windows run check && node --check scripts/build-windows.mjs",
+    "desktop:build:dev": "zsh scripts/build-macos-app.sh"
   },
   "devDependencies": {
     "playwright": "1.62.1"

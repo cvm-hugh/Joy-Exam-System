@@ -3,6 +3,8 @@
 .venv/
 runtime/
 output/
+outputs/
+tmp/
 node_modules/
 **/node_modules/
 **/__pycache__/

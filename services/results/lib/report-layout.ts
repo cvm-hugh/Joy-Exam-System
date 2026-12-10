@@ -10,7 +10,7 @@ function roundedPreviewSize(size: number, previewScale: ReportPreviewScale) {
 }
 
 export function reportPageOverflows(page: HTMLElement) {
-  return [page, ...page.querySelectorAll<HTMLElement>('.standard-evaluation-card')]
+  return [page, ...page.querySelectorAll<HTMLElement>('.standard-evaluation-card, [data-report-fit-region]')]
     .some((node) => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1);
 }
 

@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('joyDesktop', Object.freeze({
-  exportSession: Object.freeze({ postMessage: (message) => ipcRenderer.invoke('joy-export-session', message).catch(() => false) }),
+  exportSession: Object.freeze({ postMessage: (message) => ipcRenderer.invoke('joy-export-session', message) }),
   switchStage: (stage) => ipcRenderer.send('joy-stage', stage),
   getVersion: () => ipcRenderer.invoke('joy-app-version'),
   showAbout: () => ipcRenderer.send('joy-about'),

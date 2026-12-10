@@ -1,7 +1,15 @@
 import Decimal from 'decimal.js';
 import ExcelJS from 'exceljs';
 import type { Analysis, Student } from './domain';
-import { appendInformationSheets, COEFFICIENT_COLUMNS, COEFFICIENT_END, originalRosterValues, ORIGINAL_ROSTER_HEADERS, styleHeader, type RosterExportStudent } from './roster-export';
+import {
+  appendInformationSheets,
+  COEFFICIENT_COLUMNS,
+  COEFFICIENT_END,
+  originalRosterValues,
+  ORIGINAL_ROSTER_HEADERS,
+  styleHeader,
+  type RosterExportStudent,
+} from './roster-export';
 export { dimensionCoefficientFileName } from './export-file-name';
 
 export type DimensionCoefficientExportData = {
@@ -9,6 +17,7 @@ export type DimensionCoefficientExportData = {
   analysis: Analysis;
   students: RosterExportStudent[];
   includeScoreDetails?: boolean;
+  reportOnly?: boolean;
 };
 
 type DimensionPlan = {
@@ -21,16 +30,25 @@ function compileDimensions(analysis: Analysis): DimensionPlan[] {
   const partsById = new Map(analysis.parts.map((part) => [part.id, part]));
   return analysis.dimensions.map((dimension) => {
     const parts = dimension.parts.map((id) => partsById.get(id)!);
-    const maximum = parts.reduce((sum, part) => sum.plus(part.max), new Decimal(0));
+    const maximum = parts.reduce(
+      (sum, part) => sum.plus(part.max),
+      new Decimal(0),
+    );
     return { dimension, parts, maximum };
   });
 }
 
 function truncatedCoefficient(student: Student, plan: DimensionPlan) {
-  const actual = plan.parts.reduce((sum, part) => sum.plus(student.scores[part.id]), new Decimal(0));
+  const actual = plan.parts.reduce(
+    (sum, part) => sum.plus(student.scores[part.id]),
+    new Decimal(0),
+  );
   return {
     actual: actual.toNumber(),
-    coefficient: actual.div(plan.maximum).toDecimalPlaces(2, Decimal.ROUND_DOWN).toNumber(),
+    coefficient: actual
+      .div(plan.maximum)
+      .toDecimalPlaces(2, Decimal.ROUND_DOWN)
+      .toNumber(),
   };
 }
 
@@ -39,10 +57,29 @@ export async function buildDimensionCoefficientWorkbook({
   analysis,
   students,
   includeScoreDetails = true,
+  reportOnly = false,
 }: DimensionCoefficientExportData): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = '考试结果管理';
   workbook.created = new Date();
+  if (reportOnly) {
+    const headers = [
+      '学生姓名',
+      '分校',
+      '联系方式',
+      ...analysis.parts.map((p) => p.label),
+      '总分',
+      '等级',
+    ];
+    const sheet = workbook.addWorksheet('成绩');
+    sheet.addRow(headers);
+    for (const s of students)
+      sheet.addRow(headers.map((h) => s.sourceData?.[h] ?? ''));
+    sheet.columns = headers.map(() => ({ width: 20, numFmt: '@' }));
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    styleHeader(sheet.getRow(1));
+    return (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
+  }
 
   const detail = workbook.addWorksheet('Sheet1', {
     views: [{ state: 'frozen', ySplit: 1, xSplit: 2, showGridLines: false }],
@@ -65,7 +102,9 @@ export async function buildDimensionCoefficientWorkbook({
   styleHeader(detail.getRow(1));
 
   for (const student of students) {
-    const dimensions = dimensionPlans.map((plan) => truncatedCoefficient(student, plan));
+    const dimensions = dimensionPlans.map((plan) =>
+      truncatedCoefficient(student, plan),
+    );
     const coefficients = new Map(
       analysis.dimensions.map((dimension, index) => [
         dimension.id,
@@ -104,17 +143,25 @@ export async function buildDimensionCoefficientWorkbook({
     current.alignment = { vertical: 'middle' };
     if (row % 2 === 0) {
       current.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F8F6' } };
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFF5F8F6' },
+        };
       });
     }
   }
   detail.columns.forEach((column, index) => {
     if (index === 0) column.width = 14;
     else if (index === 1) column.width = 14;
-    else if ([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(index)) column.width = 16;
+    else if ([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(index))
+      column.width = 16;
     else column.width = headers[index] ? 18 : 3;
   });
-  detail.autoFilter = { from: 'A1', to: detail.getRow(1).getCell(headers.length).address };
+  detail.autoFilter = {
+    from: 'A1',
+    to: detail.getRow(1).getCell(headers.length).address,
+  };
 
   if (!includeScoreDetails) {
     const bytes = await workbook.xlsx.writeBuffer();
@@ -134,7 +181,12 @@ export async function buildDimensionCoefficientWorkbook({
   ];
   rules.addRow(['六维得分系数导出说明']);
   rules.mergeCells('A1:E1');
-  rules.getCell('A1').font = { name: 'Arial', size: 15, bold: true, color: { argb: 'FF263F32' } };
+  rules.getCell('A1').font = {
+    name: 'Arial',
+    size: 15,
+    bold: true,
+    color: { argb: 'FF263F32' },
+  };
   rules.getCell('A1').alignment = { vertical: 'middle' };
   rules.getRow(1).height = 34;
   rules.addRow(['考试名称', examName]);
@@ -147,23 +199,43 @@ export async function buildDimensionCoefficientWorkbook({
   rules.mergeCells('A5:E5');
   styleHeader(rules.getRow(5));
   const notes = [
-    ['信息保留', 'Sheet1 使用当前已补充的信息；原始导入字段完整保留在“原始名单信息”中。“信息待补充”列出尚待完善或核对的参考信息，不影响成绩计算。'],
-    ['维度总得分', '按当前试卷模板保存的映射，将该维度关联的所有Part原始分数相加。'],
+    [
+      '信息保留',
+      'Sheet1 使用当前已补充的信息；原始导入字段完整保留在“原始名单信息”中。“信息待补充”列出尚待完善或核对的参考信息，不影响成绩计算。',
+    ],
+    [
+      '维度总得分',
+      '按当前试卷模板保存的映射，将该维度关联的所有Part原始分数相加。',
+    ],
     ['维度总满分', '将该维度关联的所有Part满分相加。'],
     ['真实得分系数', '维度总得分 ÷ 维度总满分。'],
     ['小数保留', '直接截断保留小数点后2位，不四舍五入；例如0.678显示为0.67。'],
     ['低分保护', '本表导出真实成绩系数，不采用预览页面的0.3最低显示保护。'],
-    ['重复映射', '若同一个Part同时关联多个维度，该Part的得分和满分会完整计入每个关联维度，不进行均摊。'],
+    [
+      '重复映射',
+      '若同一个Part同时关联多个维度，该Part的得分和满分会完整计入每个关联维度，不进行均摊。',
+    ],
   ];
   for (const [label, explanation] of notes) {
     const row = rules.addRow([label, explanation]);
     rules.mergeCells(`B${row.number}:E${row.number}`);
-    row.getCell(1).font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF263F32' } };
+    row.getCell(1).font = {
+      name: 'Arial',
+      size: 10,
+      bold: true,
+      color: { argb: 'FF263F32' },
+    };
     row.getCell(2).alignment = { wrapText: true, vertical: 'middle' };
     row.height = 34;
   }
   rules.addRow([]);
-  const mappingHeader = rules.addRow(['维度', 'Part编号', 'Part名称与满分', '维度总满分', '计算公式']);
+  const mappingHeader = rules.addRow([
+    '维度',
+    'Part编号',
+    'Part名称与满分',
+    '维度总满分',
+    '计算公式',
+  ]);
   styleHeader(mappingHeader);
   for (const { dimension, parts, maximum } of dimensionPlans) {
     const row = rules.addRow([
@@ -180,7 +252,10 @@ export async function buildDimensionCoefficientWorkbook({
   rules.eachRow((row) => {
     row.eachCell((cell) => {
       cell.font = { ...cell.font, name: 'Arial', size: cell.font?.size ?? 10 };
-      cell.alignment = { ...cell.alignment, vertical: cell.alignment?.vertical ?? 'middle' };
+      cell.alignment = {
+        ...cell.alignment,
+        vertical: cell.alignment?.vertical ?? 'middle',
+      };
     });
   });
 

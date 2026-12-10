@@ -1,6 +1,11 @@
 import Papa from 'papaparse';
 import ExcelJS from 'exceljs';
 import Decimal from 'decimal.js';
+import {
+  reportScoreHeaders,
+  reportParts,
+  type ReportProfile,
+} from './report-profile';
 import { normalizeYearLevel } from './student-information';
 import {
   defaultAnalysis,
@@ -52,14 +57,16 @@ export async function parseFile(
   name: string,
   bytes: Uint8Array,
   analysis: Analysis = defaultAnalysis(),
+  reportOnly?: ReportProfile,
 ): Promise<Student[]> {
+  if (reportOnly) return parseReportScores(name, bytes, reportOnly);
   const rows = await readRows(
-      name,
-      bytes,
-      '成绩',
-      scoreHeaders(analysis).length,
-      MAX_ROWS,
-    );
+    name,
+    bytes,
+    '成绩',
+    scoreHeaders(analysis).length,
+    MAX_ROWS,
+  );
   const students = attachSourceData(
     validateRows(normalizeScoreExportRows(rows, analysis), analysis),
     rows,
@@ -70,7 +77,10 @@ export async function parseFile(
 }
 
 function compactHeader(value: string) {
-  return value.trim().toLowerCase().replace(/[\s_\-（）()]/g, '');
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_\-（）()]/g, '');
 }
 
 function chineseDisplayName(value: unknown) {
@@ -104,7 +114,12 @@ function metadataText(value: unknown): string {
       return metadataText((value as { text?: unknown }).text);
     if ('richText' in value) {
       const richText = (value as { richText?: { text?: string }[] }).richText;
-      return richText?.map((part) => part.text ?? '').join('').trim() ?? '';
+      return (
+        richText
+          ?.map((part) => part.text ?? '')
+          .join('')
+          .trim() ?? ''
+      );
     }
   }
   return '';
@@ -126,7 +141,12 @@ function attachSourceData(students: Student[], rows: unknown[][]) {
   );
   // Every import path retains its original columns, including unknown grades.
   const examPosition = sourceHeaderPosition(headers, [
-    '考号', '学号', 'Exam ID', '考生号', '准考证号', '考试号',
+    '考号',
+    '学号',
+    'Exam ID',
+    '考生号',
+    '准考证号',
+    '考试号',
   ]);
   if (examPosition < 0) return students;
   const usedHeaders = new Set<string>();
@@ -134,7 +154,8 @@ function attachSourceData(students: Student[], rows: unknown[][]) {
     const base = header || `未命名列${index + 1}`;
     let key = base;
     let suffix = 1;
-    while (usedHeaders.has(key)) key = `${base}（原始列${index + 1}·${suffix++}）`;
+    while (usedHeaders.has(key))
+      key = `${base}（原始列${index + 1}·${suffix++}）`;
     usedHeaders.add(key);
     return key;
   });
@@ -175,11 +196,41 @@ export function normalizeScoreExportRows(
     return rows;
 
   const aliases = new Map<string, Set<string>>([
-    ['考号', new Set(['考号', '学号', 'Exam ID', '考生号', '准考证号', '考试号'].map(compactHeader))],
-    ['学生姓名', new Set(['学生姓名', '中文名', '姓名', '中英文名', 'Chinese Name'].map(compactHeader))],
-    ['分校名称', new Set(['分校名称', '分校', '上课校区', 'Branch'].map(compactHeader))],
+    [
+      '考号',
+      new Set(
+        ['考号', '学号', 'Exam ID', '考生号', '准考证号', '考试号'].map(
+          compactHeader,
+        ),
+      ),
+    ],
+    [
+      '学生姓名',
+      new Set(
+        ['学生姓名', '中文名', '姓名', '中英文名', 'Chinese Name'].map(
+          compactHeader,
+        ),
+      ),
+    ],
+    [
+      '分校名称',
+      new Set(['分校名称', '分校', '上课校区', 'Branch'].map(compactHeader)),
+    ],
     ['班级名称', new Set(['班级名称', '班级', 'Class'].map(compactHeader))],
-    ['笔试时间', new Set(['笔试时间', '考试时间（批次）', '考试时间', '考试批次', '参考时间', '参考场次', 'Exam Session'].map(compactHeader))],
+    [
+      '笔试时间',
+      new Set(
+        [
+          '笔试时间',
+          '考试时间（批次）',
+          '考试时间',
+          '考试批次',
+          '参考时间',
+          '参考场次',
+          'Exam Session',
+        ].map(compactHeader),
+      ),
+    ],
     ['年级', new Set(['年级', 'Year Level', 'Grade'].map(compactHeader))],
     ['总分', new Set(['总分', 'Total'].map(compactHeader))],
   ]);
@@ -187,7 +238,9 @@ export function normalizeScoreExportRows(
   // 结果管理只接收已完成阅卷的成绩。阅卷系统会保留名单外考号
   // 和其他待复核记录，但这些记录不能悄悄进入正式结果。
   const reviewHeaderAliases = new Set(
-    ['需要人工核对学生试卷', '是否需核对原卷', 'Needs Review'].map(compactHeader),
+    ['需要人工核对学生试卷', '是否需核对原卷', 'Needs Review'].map(
+      compactHeader,
+    ),
   );
   const identityIssueAliases = new Set(
     ['身份异常', 'Identity Issue'].map(compactHeader),
@@ -199,15 +252,13 @@ export function normalizeScoreExportRows(
     identityIssueAliases.has(compactHeader(header)),
   );
   const unresolvedLines = rows.slice(1).flatMap((row, index) => {
-    const needsReview = reviewPosition >= 0
-      ? metadataText(row[reviewPosition])
-      : '';
-    const identityIssue = identityIssuePosition >= 0
-      ? metadataText(row[identityIssuePosition])
-      : '';
-    return needsReview === '是' || identityIssue
-      ? [index + 2]
-      : [];
+    const needsReview =
+      reviewPosition >= 0 ? metadataText(row[reviewPosition]) : '';
+    const identityIssue =
+      identityIssuePosition >= 0
+        ? metadataText(row[identityIssuePosition])
+        : '';
+    return needsReview === '是' || identityIssue ? [index + 2] : [];
   });
   if (unresolvedLines.length)
     throw new ImportError([
@@ -224,7 +275,9 @@ export function normalizeScoreExportRows(
   const candidatePositions = required.map((header) => {
     const accepted = aliases.get(header) ?? new Set([compactHeader(header)]);
     return sourceHeaders
-      .map((source, index) => (accepted.has(compactHeader(source)) ? index : -1))
+      .map((source, index) =>
+        accepted.has(compactHeader(source)) ? index : -1,
+      )
       .filter((index) => index >= 0);
   });
   const positions = candidatePositions.map((matches) => {
@@ -242,21 +295,24 @@ export function normalizeScoreExportRows(
     ]);
   return [
     required,
-    ...rows.slice(1).map((row) => positions.map((position, index) => {
-      const header = required[index];
-      if (header === '考号') return normalizedExamNo(row[position]);
-      if (header === '学生姓名') {
-        const name = candidatePositions[index]
-          .toReversed()
-          .map((candidate) => metadataText(row[candidate]))
-          .find(Boolean) ?? '';
-        return chineseDisplayName(name);
-      }
-      if (header === '年级') return metadataText(row[position]);
-      if (['分校名称', '班级名称', '笔试时间'].includes(header))
-        return metadataText(row[position]);
-      return row[position] ?? '';
-    })),
+    ...rows.slice(1).map((row) =>
+      positions.map((position, index) => {
+        const header = required[index];
+        if (header === '考号') return normalizedExamNo(row[position]);
+        if (header === '学生姓名') {
+          const name =
+            candidatePositions[index]
+              .toReversed()
+              .map((candidate) => metadataText(row[candidate]))
+              .find(Boolean) ?? '';
+          return chineseDisplayName(name);
+        }
+        if (header === '年级') return metadataText(row[position]);
+        if (['分校名称', '班级名称', '笔试时间'].includes(header))
+          return metadataText(row[position]);
+        return row[position] ?? '';
+      }),
+    ),
   ];
 }
 export async function readRows(
@@ -398,7 +454,18 @@ export function validateRows(
         `第${line}行：总分${total.toString()}与各Part之和${sum.toString()}不一致（共享Part只计一次）`,
       );
     if (issues.length === start)
-      students.push({ ...identity.data, ...info.data!, sourceData: Object.fromEntries(HEADERS.map((header, position) => [header, metadataText(row[position])])), scores, total: total!.toString() });
+      students.push({
+        ...identity.data,
+        ...info.data!,
+        sourceData: Object.fromEntries(
+          HEADERS.map((header, position) => [
+            header,
+            metadataText(row[position]),
+          ]),
+        ),
+        scores,
+        total: total!.toString(),
+      });
   });
   if (issues.length) throw new ImportError(issues.slice(0, 100));
   if (!students.length) throw new ImportError(['文件没有有效学生成绩']);
@@ -409,7 +476,30 @@ export function validateRows(
 export async function makeTemplate(
   format: 'xlsx' | 'csv',
   analysis: Analysis = defaultAnalysis(),
+  reportOnly?: ReportProfile,
 ) {
+  if (reportOnly) {
+    const headers = reportScoreHeaders(reportOnly);
+    if (format === 'csv')
+      return new TextEncoder().encode('\uFEFF' + Papa.unparse([headers]));
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('成绩');
+    sheet.addRow(headers);
+    sheet.columns = headers.map((_, i) => ({
+      width: i === 4 ? 24 : 18,
+      numFmt: i < 3 || i === headers.length - 1 ? '@' : '0',
+    }));
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    const guide = book.addWorksheet('填写说明');
+    [
+      '整体等级直接填写A/B/C/D，不由系统计算。',
+      '各题型按模板满分填写整数分；每个评价项目的关联题型满分合计为10分。缺分不可按0分填写。缺考学生不要放入成绩表；旧表带“是否参考”列时仍按该列筛选。',
+      '联系方式、排名、原始分数不显示在报告中。',
+      '系统按姓名和分校生成内部记录编号（旧表有课程时一并保留）；同名同校需先区分，不使用手机号作为查询口令。',
+    ].forEach((t) => guide.addRow([t]));
+    guide.getColumn(1).width = 90;
+    return new Uint8Array((await book.xlsx.writeBuffer()) as ArrayBuffer);
+  }
   const HEADERS = scoreHeaders(analysis);
   if (format === 'csv')
     return new TextEncoder().encode('\uFEFF' + Papa.unparse([HEADERS]));
@@ -476,4 +566,133 @@ export async function makeTemplate(
   ].forEach((x) => guide.addRow([x]));
   guide.getColumn(1).width = 100;
   return new Uint8Array((await book.xlsx.writeBuffer()) as ArrayBuffer);
+}
+
+export async function parseReportScores(
+  name: string,
+  bytes: Uint8Array,
+  profile: ReportProfile,
+): Promise<Student[]> {
+  const required = reportScoreHeaders(profile),
+    parts = reportParts(profile);
+  const rows = await readRows(
+    name,
+    bytes,
+    '成绩',
+    required.length,
+    MAX_ROWS + 1,
+  );
+  const headerRow = rows
+    .slice(0, 10)
+    .findIndex((r) => r.some((v) => metadataText(v) === '学生姓名'));
+  if (headerRow < 0) throw new ImportError(['前10行没有找到学生姓名表头']);
+  const headers = rows[headerRow].map(metadataText);
+  let start = headerRow + 1;
+  if (!parts.every((p) => headers.includes(p.label)) && rows[start]) {
+    rows[start].forEach((v, i) => {
+      const h = metadataText(v);
+      if (
+        (required.includes(h) ||
+          ['状态', '课程', '是否参考', '排名'].includes(h)) &&
+        !headers.includes(h)
+      )
+        headers[i] = h;
+    });
+    start++;
+  }
+  const missing = required.filter((h) => !headers.includes(h));
+  if (missing.length)
+    throw new ImportError(['成绩表缺少字段：' + missing.join('、')]);
+  if (new Set(headers.filter(Boolean)).size !== headers.filter(Boolean).length)
+    throw new ImportError(['成绩表存在重复表头，请核对']);
+  const data = rows.slice(start).filter((r) => !r.every(effectivelyBlank));
+  if (data.length > MAX_ROWS)
+    throw new ImportError([`每批最多${MAX_ROWS}名学生`]);
+  const issues: string[] = [];
+  const students: Student[] = [];
+  const seen = new Set<string>();
+  for (const [i, row] of data.entries()) {
+    const source = Object.fromEntries(
+      headers.flatMap((h, j) => (h ? [[h, metadataText(row[j])]] : [])),
+    );
+    const flag = source['是否参考']?.toLowerCase();
+    if (
+      headers.includes('是否参考') &&
+      [
+        '',
+        '否',
+        '未参考',
+        '未参加',
+        '缺考',
+        'false',
+        '0',
+        '×',
+        '✗',
+        'x',
+      ].includes(flag)
+    )
+      continue;
+    if (
+      headers.includes('是否参考') &&
+      !['✓', '√', '✔', '☑', '是', '参加', '已参考', 'true', '1'].includes(flag)
+    ) {
+      issues.push(`第${i + start + 1}行参考标记无法识别`);
+      continue;
+    }
+    const name = source['学生姓名'],
+      branch = source['分校'],
+      course = source['课程'] ?? '';
+    const before = issues.length;
+    if (!identitySchema.shape.name.safeParse(name).success || !branch)
+      issues.push(`第${i + start + 1}行姓名或分校缺失、格式不正确`);
+    if (!['A', 'B', 'C', 'D'].includes(source['等级']))
+      issues.push(`第${i + start + 1}行需提供A/B/C/D等级，系统不会按分数推算`);
+    const scores: Record<string, string> = {};
+    for (const part of parts) {
+      const raw = source[part.label];
+      if (!/^\d+$/.test(raw) || Number(raw) > part.max)
+        issues.push(
+          `第${i + start + 1}行${part.label}须为0至${part.max}整数分，缺分不可按0分处理`,
+        );
+      else scores[part.id] = String(Number(raw));
+    }
+    const total = source['总分'];
+    if (!/^\d+$/.test(total) || Number(total) > 40)
+      issues.push(`第${i + start + 1}行总分须为0至40整数分`);
+    else if (
+      Object.keys(scores).length === parts.length &&
+      Number(total) !== Object.values(scores).reduce((a, v) => a + Number(v), 0)
+    )
+      issues.push(`第${i + start + 1}行总分与各题型得分不一致`);
+    const key = JSON.stringify([name, branch, course]);
+    if (seen.has(key))
+      issues.push(`第${i + start + 1}行姓名、分校、课程重复，请先区分学生`);
+    seen.add(key);
+    if (before !== issues.length) continue;
+    const hash = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)),
+      ),
+    )
+      .slice(0, 16)
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
+    students.push({
+      examNo: `R26_${hash}`,
+      name,
+      branch,
+      className: course,
+      examSession: '',
+      yearLevel: '',
+      sourceData: source,
+      scores,
+      total,
+    });
+  }
+  if (issues.length) throw new ImportError(issues.slice(0, 100));
+  if (!students.length)
+    throw new ImportError(['没有有效参考学生，未替换当前成绩']);
+  if (new TextEncoder().encode(JSON.stringify(students)).length > 1_800_000)
+    throw new ImportError(['成绩数据过大，请缩小批次']);
+  return students;
 }

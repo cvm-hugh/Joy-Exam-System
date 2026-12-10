@@ -269,8 +269,8 @@ def render_exam_setup() -> None:
     template_ready = False
     try:
         setup_template = load_template()
-        st.success("定位测 A3 V1（内置兼容模板，已载入）")
-        st.caption("当前版本仅提供这一种已经通过验证的答题卡模式；新答题卡制作与定位测试将在下一阶段加入。")
+        st.success("学业水平统考-英语（现有答题卡，已载入）")
+        st.caption("本考试类型沿用现有题型与题量；更换A、B、C等卷子时，请载入相应标准答案。护航计划定位测通过结果管理中的成绩导入生成报告。")
         template_ready = True
     except Exception as exc:
         setup_template = None
@@ -615,6 +615,7 @@ render_display_controls()
 workbench = st.container(key="scanner_workbench")
 with workbench:
     st.title("佳音考试管理 · 阅卷")
+    st.caption("考试类型：学业水平统考-英语。护航计划定位测在结果管理中导入成绩，无需使用此阅卷模式。")
     ensure_runtime_config()
     if st.session_state.view == "setup":
         render_exam_setup()

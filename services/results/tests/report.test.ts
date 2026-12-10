@@ -51,7 +51,7 @@ test('六维系数工作簿导出Part、维度总分和向下截断的真实系�
   });
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(bytes);
-  assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name), ['Sheet1', 'Sheet2']);
+  assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name), ['Sheet1', 'Sheet2', '信息待补充', '原始名单信息']);
   const detail = workbook.getWorksheet('Sheet1')!;
   assert.equal(detail.getCell('A2').text, '000001');
   assert.equal(detail.getCell('B2').text, '测试甲Joy');
@@ -71,9 +71,9 @@ test('六维系数工作簿导出Part、维度总分和向下截断的真实系�
   assert.equal(coefficient.value, 0.86);
   assert.equal(coefficient.numFmt, '0.00');
   const rules = workbook.getWorksheet('Sheet2')!;
-  assert.match(rules.getCell('B9').text, /不四舍五入/);
-  assert.match(rules.getCell('B10').text, /不采用预览页面的0.3最低显示保护/);
-  assert.match(rules.getCell('C14').text, /Listening Part1/);
+  assert.match(rules.getColumn(2).values.filter((value):value is string=>typeof value==='string').join('\n'), /不四舍五入/);
+  assert.match(rules.getColumn(2).values.filter((value):value is string=>typeof value==='string').join('\n'), /不采用预览页面的0.3最低显示保护/);
+  assert.match(rules.getColumn(3).values.filter((value):value is string=>typeof value==='string').join('\n'), /Listening Part1/);
 });
 
 test('取消分数明细后只导出到六维得分系数且不生成Sheet2', async () => {

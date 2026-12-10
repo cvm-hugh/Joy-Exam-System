@@ -1,7 +1,24 @@
-import { API_RESPONSE_HEADERS as headers, ApiError, boundedRequest, body, json, REQUEST_LIMITS, validImage } from './api-http';
+import {
+  API_RESPONSE_HEADERS as headers,
+  ApiError,
+  boundedRequest,
+  body,
+  json,
+  REQUEST_LIMITS,
+  validImage,
+} from './api-http';
 import { z } from 'zod';
-import { configSchema, identitySchema, readiness, resultFor, studentInfoSchema } from './domain';
-import { normalizeYearLevel, summarizeStudentInformation } from './student-information';
+import {
+  configSchema,
+  identitySchema,
+  readiness,
+  resultFor,
+  studentInfoSchema,
+} from './domain';
+import {
+  normalizeYearLevel,
+  summarizeStudentInformation,
+} from './student-information';
 import {
   Store,
   Conflict,
@@ -11,6 +28,8 @@ import {
 } from './store';
 import { parseStudentEntry } from './student-entry';
 import {
+  EXAM_TYPES,
+  paperExamType,
   templatePayloadSchema,
   templateNameSchema,
   withAnalysis,
@@ -33,6 +52,7 @@ import {
   sessionToken,
   verifyPassword,
 } from './security';
+import { effectiveAnalysis } from './report-profile';
 import { ImportError, parseFile, makeTemplate } from './importer';
 export type ApiEnv = {
   DB: Database;
@@ -80,16 +100,22 @@ function closed(state: { published: string }) {
 }
 function desktopAuthorized(request: Request, env: ApiEnv) {
   const supplied = request.headers.get('x-joy-desktop-token') ?? '';
-  return !!env.DESKTOP_BRIDGE_TOKEN && constantEqual(supplied, env.DESKTOP_BRIDGE_TOKEN);
+  return (
+    !!env.DESKTOP_BRIDGE_TOKEN &&
+    constantEqual(supplied, env.DESKTOP_BRIDGE_TOKEN)
+  );
 }
 async function createAdminSession(store: Store, request: Request) {
-  const token = Array.from(
-    crypto.getRandomValues(new Uint8Array(32)),
-    (x) => x.toString(16).padStart(2, '0'),
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
+    x.toString(16).padStart(2, '0'),
   ).join('');
   await store.db.batch([
-    store.db.prepare('DELETE FROM sessions WHERE expires_at<=?').bind(Date.now()),
-    store.db.prepare('DELETE FROM rate_limits WHERE expires_at<=?').bind(Date.now()),
+    store.db
+      .prepare('DELETE FROM sessions WHERE expires_at<=?')
+      .bind(Date.now()),
+    store.db
+      .prepare('DELETE FROM rate_limits WHERE expires_at<=?')
+      .bind(Date.now()),
     store.db
       .prepare('INSERT INTO sessions(token_hash,expires_at) VALUES(?,?)')
       .bind(await digest(token), Date.now() + 8 * 3600000),
@@ -105,7 +131,10 @@ export async function handleApi(
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\/?/, '');
     const method = request.method;
-    if (Number(request.headers.get('content-length') ?? 0) > REQUEST_LIMITS.multipart)
+    if (
+      Number(request.headers.get('content-length') ?? 0) >
+      REQUEST_LIMITS.multipart
+    )
       return json({ error: '请求超过大小限制' }, 413);
     request = await boundedRequest(request);
     const store = new Store(env.DB);
@@ -178,14 +207,34 @@ export async function handleApi(
       const file = form.get('file');
       if (!(file instanceof File) || file.size > 3_000_000)
         throw new ApiError('内部成绩数据无效或超过3MB');
+      if (state.config.reportOnly)
+        throw new ApiError(
+          '当前为定位测考试，请在成绩导入中选择对应卷子；统考阅卷成绩不能直接交接到定位测。',
+        );
       const students = await parseFile(
         file.name,
         new Uint8Array(await file.arrayBuffer()),
         state.config.analysis,
       );
-      const sourceFileName = z.string().trim().max(512).optional().parse(form.get('sourceFileName') ?? undefined);
-      await store.replace(students, state.revision, false, state.config, undefined, sourceFileName || null);
-      return json({ ok: true, count: students.length, information: summarizeStudentInformation(students) });
+      const sourceFileName = z
+        .string()
+        .trim()
+        .max(512)
+        .optional()
+        .parse(form.get('sourceFileName') ?? undefined);
+      await store.replace(
+        students,
+        state.revision,
+        false,
+        state.config,
+        undefined,
+        sourceFileName || null,
+      );
+      return json({
+        ok: true,
+        count: students.length,
+        information: summarizeStudentInformation(students),
+      });
     }
     if (path === 'admin/login' && method === 'POST') {
       if (!csrfValid(request)) return json({ error: '无效请求来源' }, 403);
@@ -254,14 +303,18 @@ export async function handleApi(
     if (path === 'admin/state' && method === 'GET')
       return json({
         ...state,
+        examType: paperExamType(state.config),
         readiness: readiness(state),
         demoAllowed: demo,
         formalAllowed: env.ALLOW_FORMAL_PUBLISH === 'true',
-        parts: state.config.analysis.parts,
-        dimensions: state.config.analysis.dimensions,
+        parts: effectiveAnalysis(state.config).parts,
+        dimensions: effectiveAnalysis(state.config).dimensions,
       });
     if (path === 'admin/templates' && method === 'GET')
-      return json({ templates: await store.templates() });
+      return json({
+        templates: await store.templates(),
+        examTypes: EXAM_TYPES,
+      });
     if (path === 'admin/templates' && method === 'POST') {
       const input = z
         .object({ name: templateNameSchema, payload: templatePayloadSchema })
@@ -294,6 +347,14 @@ export async function handleApi(
         })
         .strict()
         .parse(await body(request));
+      const existing = await store.template(input.id);
+      if (
+        existing?.kind === 'paper' &&
+        paperExamType(existing.data) !== paperExamType(input.data)
+      )
+        throw new ApiError(
+          '已有卷子的考试类型不可变更，请在目标类型下建立新卷子',
+        );
       for (const ref of new Set(
         input.data.dimensions
           .flatMap((d) => d.evaluations.map((e) => e.image))
@@ -407,32 +468,74 @@ export async function handleApi(
     }
     if (path === 'admin/papers/apply' && method === 'POST') {
       closed(state);
-      const input = z.object({
-        revision: revisionSchema,
-        paperTemplateId: z.uuid(),
-        paperRevision: revisionSchema,
-        confirmApply: z.literal(true),
-      }).strict().parse(await body(request));
+      const input = z
+        .object({
+          revision: revisionSchema,
+          paperTemplateId: z.uuid(),
+          paperRevision: revisionSchema,
+          confirmApply: z.literal(true),
+        })
+        .strict()
+        .parse(await body(request));
       if (input.revision !== state.revision) throw new Conflict();
-      const paper = await resolvePaper(store, input.paperTemplateId, String(input.paperRevision));
+      const paper = await resolvePaper(
+        store,
+        input.paperTemplateId,
+        String(input.paperRevision),
+      );
       if (!paper) throw new ApiError('请选择已保存的试卷模板', 422);
       const config = configSchema.parse({
         ...withPaper(state.config, paper.data),
-        paperSource: { id: paper.id, name: paper.name, revision: paper.revision },
+        examName: paper.data.reportOnly?.name ?? paper.name,
+        paperSource: {
+          id: paper.id,
+          name: paper.name,
+          revision: paper.revision,
+        },
       });
-      if (
-        state.count &&
-        JSON.stringify(config.analysis) !== JSON.stringify(state.config.analysis) &&
-        incompatibleStudents(await store.allStudents(), config)
-      ) {
-        throw new ApiError('本套卷的Part结构或满分与当前成绩不兼容，未应用；请核对本次考试使用的试卷。', 409);
-      }
-      const refs = config.dimensions.flatMap((dimension) => dimension.evaluations.map((evaluation) => evaluation.image)).filter(Boolean);
+      const refs = config.dimensions
+        .flatMap((dimension) =>
+          dimension.evaluations.map((evaluation) => evaluation.image),
+        )
+        .filter(Boolean);
       for (const ref of new Set(refs)) {
         if (!(await env.FILES.head(ref.slice('/api/assets/'.length))))
           throw new ApiError('套卷引用的评价图片不存在，请重新导入套卷文件');
       }
-      await store.saveConfig(config, input.revision, paper);
+      const same =
+        state.config.paperSource?.id === paper.id &&
+        state.config.paperSource.revision === paper.revision;
+      if (!same) await store.switchPaper(config, input.revision, paper);
+      return json({
+        ok: true,
+        cleared: !same,
+        awaitingScores: !same || state.count === 0,
+      });
+    }
+    if (path === 'admin/archives' && method === 'GET')
+      return json({ archives: await store.archives() });
+    if (path === 'admin/archives/restore' && method === 'POST') {
+      closed(state);
+      const input = z
+        .object({
+          id: z.uuid(),
+          revision: revisionSchema,
+          confirmRestore: z.literal(true),
+        })
+        .strict()
+        .parse(await body(request));
+      const archive = await store.archive(input.id);
+      if (!archive) throw new ApiError('存档不存在', 404);
+      const saved = JSON.parse(archive.state);
+      const config = configSchema.parse(saved.config);
+      await store.switchPaper(
+        config,
+        input.revision,
+        undefined,
+        JSON.parse(archive.students),
+        '恢复历史批次前存档',
+        saved,
+      );
       return json({ ok: true });
     }
     if (path === 'admin/config' && method === 'PUT') {
@@ -447,8 +550,8 @@ export async function handleApi(
         .parse(await body(request));
       if (input.revision !== state.revision) throw new Conflict();
       if (
-        JSON.stringify(input.config.analysis) !==
-          JSON.stringify(state.config.analysis) &&
+        JSON.stringify(effectiveAnalysis(input.config)) !==
+          JSON.stringify(effectiveAnalysis(state.config)) &&
         state.count
       ) {
         if (!input.confirmAnalysis)
@@ -497,6 +600,11 @@ export async function handleApi(
           : template?.kind === 'analysis'
             ? template.data.analysis
             : state.config.analysis,
+        paper
+          ? paper.data.reportOnly
+          : templateId
+            ? undefined
+            : state.config.reportOnly,
       );
       return new Response(bytes as BodyInit, {
         headers: {
@@ -553,6 +661,7 @@ export async function handleApi(
         file.name,
         new Uint8Array(await file.arrayBuffer()),
         config.analysis,
+        config.reportOnly,
       );
       // Recheck the paper version inside the same transaction as the roster replacement.
       await store.replace(
@@ -563,10 +672,21 @@ export async function handleApi(
         paper ?? undefined,
         file.name,
       );
-      return json({ ok: true, count: students.length, information: summarizeStudentInformation(students) });
+      return json({
+        ok: true,
+        count: students.length,
+        information: config.reportOnly
+          ? { studentCount: 0, issueCount: 0, items: [] }
+          : summarizeStudentInformation(students),
+      });
     }
     if (path === 'admin/students/append' && method === 'POST') {
       closed(state);
+      if (state.config.reportOnly)
+        throw new ApiError(
+          '定位测需要成绩单中的整体等级，请通过成绩表导入补充完整名单。',
+          422,
+        );
       const input = z
         .object({
           revision: revisionSchema,
@@ -588,98 +708,152 @@ export async function handleApi(
     }
     if (path === 'admin/students/information' && method === 'PUT') {
       closed(state);
-      const input = z.object({
-        revision: revisionSchema,
-        batchId: z.string().min(1),
-        examNo: z.string().trim().min(1).max(64),
-        information: studentInfoSchema,
-      }).strict().parse(await body(request));
-      if (input.revision !== state.revision || input.batchId !== state.batchId) throw new Conflict();
-      if (!(await store.hasExamNo(input.examNo))) throw new ApiError('未找到该学生，请刷新名单', 404);
-      await store.updateStudentInformation(input.examNo, {
-        ...input.information, yearLevel: normalizeYearLevel(input.information.yearLevel),
-      }, input.revision, input.batchId);
+      const input = z
+        .object({
+          revision: revisionSchema,
+          batchId: z.string().min(1),
+          examNo: z.string().trim().min(1).max(64),
+          information: studentInfoSchema,
+        })
+        .strict()
+        .parse(await body(request));
+      if (input.revision !== state.revision || input.batchId !== state.batchId)
+        throw new Conflict();
+      if (!(await store.hasExamNo(input.examNo)))
+        throw new ApiError('未找到该学生，请刷新名单', 404);
+      await store.updateStudentInformation(
+        input.examNo,
+        {
+          ...input.information,
+          yearLevel: normalizeYearLevel(input.information.yearLevel),
+        },
+        input.revision,
+        input.batchId,
+      );
       return json({ ok: true });
     }
     if (path === 'admin/export-information' && method === 'POST') {
-      const input = z.object({
-        revision: revisionSchema,
-        examNos: z.array(z.string().trim().min(1).max(64)).max(2000).default([]),
-      }).strict().parse(await body(request));
-      if (input.revision !== state.revision) throw new Conflict();
-      const students = await store.allStudents();
-      const selected = input.examNos.length
-        ? students.filter((student) => input.examNos.includes(student.examNo)) : students;
-      if (input.examNos.length && selected.length !== new Set(input.examNos).size)
-        throw new ApiError('所选学生名单已变化，请刷新后重新选择', 409);
-      if ((await store.state()).revision !== input.revision) throw new Conflict();
-      return json({ count: selected.length, ...summarizeStudentInformation(selected) });
-    }
-    if (path === 'admin/report-batch' && method === 'POST') {
-      const input = z.object({
-        revision: revisionSchema,
-        offset: z.number().int().min(0).max(2000),
-        examNos: z.array(z.string().trim().min(1).max(64)).max(2000).default([]),
-      }).strict().parse(await body(request));
+      const input = z
+        .object({
+          revision: revisionSchema,
+          examNos: z
+            .array(z.string().trim().min(1).max(64))
+            .max(2000)
+            .default([]),
+        })
+        .strict()
+        .parse(await body(request));
       if (input.revision !== state.revision) throw new Conflict();
       const students = await store.allStudents();
       const selected = input.examNos.length
         ? students.filter((student) => input.examNos.includes(student.examNo))
         : students;
-      if (input.examNos.length && selected.length !== new Set(input.examNos).size)
+      if (
+        input.examNos.length &&
+        selected.length !== new Set(input.examNos).size
+      )
         throw new ApiError('所选学生名单已变化，请刷新后重新选择', 409);
-      const records = selected.slice(input.offset, input.offset + 10).map((s) => ({
-        examNo: s.examNo,
-        result: resultFor(s, state.config, state.isDemoData),
-      }));
-      if ((await store.state()).revision !== input.revision) throw new Conflict();
+      if ((await store.state()).revision !== input.revision)
+        throw new Conflict();
+      return json({
+        count: selected.length,
+        ...(state.config.reportOnly
+          ? { studentCount: 0, issueCount: 0, items: [] }
+          : summarizeStudentInformation(selected)),
+      });
+    }
+    if (path === 'admin/report-batch' && method === 'POST') {
+      const input = z
+        .object({
+          revision: revisionSchema,
+          offset: z.number().int().min(0).max(2000),
+          examNos: z
+            .array(z.string().trim().min(1).max(64))
+            .max(2000)
+            .default([]),
+        })
+        .strict()
+        .parse(await body(request));
+      if (input.revision !== state.revision) throw new Conflict();
+      const students = await store.allStudents();
+      const selected = input.examNos.length
+        ? students.filter((student) => input.examNos.includes(student.examNo))
+        : students;
+      if (
+        input.examNos.length &&
+        selected.length !== new Set(input.examNos).size
+      )
+        throw new ApiError('所选学生名单已变化，请刷新后重新选择', 409);
+      const records = selected
+        .slice(input.offset, input.offset + 10)
+        .map((s) => ({
+          examNo: s.examNo,
+          result: resultFor(s, state.config, state.isDemoData),
+        }));
+      if ((await store.state()).revision !== input.revision)
+        throw new Conflict();
       return json({ count: selected.length, records });
     }
     if (path === 'admin/dimension-coefficient-batch' && method === 'POST') {
-      const input = z.object({
-        revision: revisionSchema,
-        offset: z.number().int().min(0).max(2000),
-        examNos: z.array(z.string().trim().min(1).max(64)).max(2000).default([]),
-      }).strict().parse(await body(request));
+      const input = z
+        .object({
+          revision: revisionSchema,
+          offset: z.number().int().min(0).max(2000),
+          examNos: z
+            .array(z.string().trim().min(1).max(64))
+            .max(2000)
+            .default([]),
+        })
+        .strict()
+        .parse(await body(request));
       if (input.revision !== state.revision) throw new Conflict();
       const students = await store.allStudents();
       const selected = input.examNos.length
         ? students.filter((student) => input.examNos.includes(student.examNo))
         : students;
-      if (input.examNos.length && selected.length !== new Set(input.examNos).size)
+      if (
+        input.examNos.length &&
+        selected.length !== new Set(input.examNos).size
+      )
         throw new ApiError('所选学生名单已变化，请刷新后重新选择', 409);
-      const records = selected.slice(input.offset, input.offset + 100).map((student) => ({
-        examNo: student.examNo,
-        name: student.name,
-        branch: student.branch,
-        className: student.className,
-        examSession: student.examSession,
-        yearLevel: student.yearLevel,
-        sourceData: student.sourceData,
-        scores: student.scores,
-        total: student.total,
-        qualifiedForInterview:
-          resultFor(student, state.config, state.isDemoData).admission
-            ?.qualifiedForInterview ?? null,
-      }));
-      if ((await store.state()).revision !== input.revision) throw new Conflict();
+      const records = selected
+        .slice(input.offset, input.offset + 100)
+        .map((student) => ({
+          examNo: student.examNo,
+          name: student.name,
+          branch: student.branch,
+          className: student.className,
+          examSession: student.examSession,
+          yearLevel: student.yearLevel,
+          sourceData: student.sourceData,
+          scores: student.scores,
+          total: student.total,
+          qualifiedForInterview:
+            resultFor(student, state.config, state.isDemoData).admission
+              ?.qualifiedForInterview ?? null,
+        }));
+      if ((await store.state()).revision !== input.revision)
+        throw new Conflict();
       return json({
         count: selected.length,
         examName: state.config.examName,
         sourceFileName: state.sourceFileName ?? null,
-        analysis: state.config.analysis,
+        analysis: effectiveAnalysis(state.config),
+        reportOnly: !!state.config.reportOnly,
         records,
       });
     }
     if (path === 'admin/admission-summary' && method === 'GET') {
       const students = await store.allStudents();
-      const interviewStudents = students.filter(
-        (student) =>
-          resultFor(student, state.config, state.isDemoData).admission
-            ?.qualifiedForInterview,
-      ).map(({ examNo, name, branch }) => ({ examNo, name, branch }));
+      const interviewStudents = students
+        .filter(
+          (student) =>
+            resultFor(student, state.config, state.isDemoData).admission
+              ?.qualifiedForInterview,
+        )
+        .map(({ examNo, name, branch }) => ({ examNo, name, branch }));
       return json({
-        enabled: true,
+        enabled: !state.config.reportOnly,
         total: students.length,
         interviewCount: interviewStudents.length,
         interviewStudents,
@@ -710,10 +884,22 @@ export async function handleApi(
       });
     }
     if (path === 'admin/preview' && method === 'POST') {
-      const raw = z.object({ name: z.unknown().optional(), examNo: z.unknown().optional() }).strict().parse(await body(request));
+      const raw = z
+        .object({
+          name: z.unknown().optional(),
+          examNo: z.unknown().optional(),
+        })
+        .strict()
+        .parse(await body(request));
       const input = adminPreviewSchema.parse({
-        name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : undefined,
-        examNo: typeof raw.examNo === 'string' && raw.examNo.trim() ? raw.examNo : undefined,
+        name:
+          typeof raw.name === 'string' && raw.name.trim()
+            ? raw.name
+            : undefined,
+        examNo:
+          typeof raw.examNo === 'string' && raw.examNo.trim()
+            ? raw.examNo
+            : undefined,
       });
       const allStudents = await store.allStudents();
       const matches = allStudents.filter(
@@ -721,15 +907,21 @@ export async function handleApi(
           (!input.name || student.name === input.name) &&
           (!input.examNo || student.examNo === input.examNo),
       );
-      if (!matches.length) return json({ error: state.config.failedMessage }, 404);
+      if (!matches.length)
+        return json({ error: state.config.failedMessage }, 404);
       if (matches.length > 1)
-        throw new ApiError(`找到${matches.length}名同名学生，请补充考号后预览`, 409);
+        throw new ApiError(
+          `找到${matches.length}名同名学生，请补充考号后预览`,
+          409,
+        );
       const matched = matches[0];
       return json({
         ...resultFor(matched, state.config, state.isDemoData),
         adminMatch: {
           examNo: matched.examNo,
-          listIndex: allStudents.findIndex((student) => student.examNo === matched.examNo),
+          listIndex: allStudents.findIndex(
+            (student) => student.examNo === matched.examNo,
+          ),
         },
       });
     }

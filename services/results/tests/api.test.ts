@@ -115,7 +115,7 @@ test('合并桌面版可自动建立会话并直接交接阅卷成绩，无需�
     h.env,
   );
   assert.equal(handoff.status, 200);
-  assert.deepEqual(await handoff.json(), { ok: true, count: 3 });
+  assert.deepEqual(await handoff.json(), { ok: true, count: 3, information:{studentCount:0,issueCount:0,items:[]} });
   assert.equal((await h.store.state()).count, 3);
 });
 
@@ -174,7 +174,7 @@ test('六维系数导出接口仅返回所选学生的原始Part成绩与当前�
   assert.equal(data.records[0].examNo, '000002');
   assert.equal(data.records[0].scores.L1, '3');
   assert.equal(data.records[0].sourceData?.['学号'], undefined);
-  assert.equal(data.records[0].qualifiedForInterview, null);
+  assert.equal(data.records[0].qualifiedForInterview, true);
   assert.deepEqual(data.analysis.dimensions[0].parts, ['L1', 'L2', 'L3']);
   assert.equal((await h.call('admin/dimension-coefficient-batch', 'POST', {
     revision: state.revision,

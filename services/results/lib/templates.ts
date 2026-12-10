@@ -1,3 +1,4 @@
+import { effectiveAnalysis } from './report-profile';
 import { z } from 'zod';
 import Decimal from 'decimal.js';
 import {
@@ -12,6 +13,12 @@ const base = configSchema.safeParse(defaultConfig());
 if (!base.success) throw new Error('默认配置无效');
 // Reuse the same validators used for the live configuration, including thresholds.
 const fields = configSchema.shape;
+export const EXAM_TYPES = [
+  { id:'academic' as const, name:'学业水平统考-英语', description:'题型、题量和报告固定；不同卷子分别录入答案。' },
+  { id:'positioning' as const, name:'护航计划阶段学情摸底测评（定位测）-英语', description:'题型可调整并归入四个固定评价项目；沿用报告样式与评分标准。' },
+] as const;
+export type ExamType = typeof EXAM_TYPES[number]['id'];
+export function paperExamType(paper:{reportOnly?:unknown}):ExamType { return paper.reportOnly ? 'positioning' : 'academic'; }
 export const analysisTemplateSchema = z
   .object({
     analysis: fields.analysis,
@@ -96,11 +103,12 @@ export const TEMPLATE_LABELS = {
 // A paper owns all teaching configuration. Exam copy and student records are not templates.
 export type PaperTemplate = Pick<
   Config,
-  'analysis' | 'dimensions' | 'paragraphTitles' | 'contentConfirmed' | 'admission'
+  'analysis' | 'dimensions' | 'paragraphTitles' | 'contentConfirmed' | 'admission' | 'reportOnly'
 >;
 export function paperFrom(config: Config): PaperTemplate {
   return structuredClone({
     analysis: config.analysis,
+    ...(config.reportOnly ? {reportOnly:config.reportOnly} : {}),
     dimensions: config.dimensions,
     paragraphTitles: config.paragraphTitles,
     contentConfirmed: config.contentConfirmed,
@@ -108,16 +116,20 @@ export function paperFrom(config: Config): PaperTemplate {
   });
 }
 export function withPaper(config: Config, data: PaperTemplate): Config {
-  return {
+  const next:Config = {
     ...config,
     ...structuredClone(data),
+    ...(data.reportOnly ? { examName:data.reportOnly.name, paragraphTitles:['补知识','标准步骤','小技巧'] as [string,string,string] } : {}),
     admission: { ...structuredClone(data.admission), enabled: true },
     thresholdsConfirmed: true,
   };
+  if (!data.reportOnly) delete next.reportOnly;
+  return next;
 }
 export const paperTemplateSchema = z
   .object({
     analysis: fields.analysis,
+    reportOnly: fields.reportOnly,
     dimensions: fields.dimensions,
     paragraphTitles: fields.paragraphTitles,
     contentConfirmed: fields.contentConfirmed,
@@ -210,6 +222,7 @@ export function withAnalysis(config: Config, data: AnalysisTemplate): Config {
   return {
     ...config,
     analysis: data.analysis,
+    reportOnly: undefined,
     thresholdsConfirmed: data.thresholdsConfirmed,
     contentConfirmed:
       JSON.stringify(config.analysis.dimensions.map((d) => d.name)) ===
@@ -239,10 +252,12 @@ export function withEvaluation(
   };
 }
 export function incompatibleStudents(students: Student[], config: Config) {
+  const analysis=effectiveAnalysis(config);
   return students.some(
     (s) =>
-      Object.keys(s.scores).length !== config.analysis.parts.length ||
-      config.analysis.parts.some((p) => {
+      (!!config.reportOnly && !['A','B','C','D'].includes(s.sourceData?.['等级'] ?? '')) ||
+      Object.keys(s.scores).length !== analysis.parts.length ||
+      analysis.parts.some((p) => {
         const score = s.scores[p.id];
         return (
           score === undefined ||
